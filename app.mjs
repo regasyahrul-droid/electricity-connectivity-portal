@@ -5,6 +5,13 @@ const pct = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDi
 const number = new Intl.NumberFormat("id-ID");
 
 function setStatus(value) { get("status").textContent = value; }
+function loginIdentifier(value) {
+  const username = String(value || "").trim().toLowerCase();
+  if (!/^[a-z][a-z0-9-]{2,31}$/.test(username)) {
+    throw new Error("Username harus 3–32 karakter, diawali huruf, dan hanya berisi huruf, angka, atau tanda hubung.");
+  }
+  return username + "@audit-up3.invalid";
+}
 function score(rows) {
   const n = rows.reduce((sum, row) => sum + row.result.jml_aset, 0);
   const bad = rows.reduce((sum, row) => sum + row.result.aset_bermasalah, 0);
@@ -89,7 +96,7 @@ get("login").addEventListener("submit", async (event) => {
   setStatus("Masuk…");
   try {
     const session = await request("/auth/v1/token?grant_type=password",
-      { email: fields.get("email"), password: fields.get("password") });
+      { email: loginIdentifier(fields.get("username")), password: fields.get("password") });
     token = session.access_token;
     await load();
     form.hidden = true;
