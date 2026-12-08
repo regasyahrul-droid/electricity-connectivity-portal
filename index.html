@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Audit Mandiri UP3</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<main>
+  <header><p>PLN GIS · Electricity Connectivity</p><h1>Audit mandiri UP3</h1></header>
+  <p id="status" role="status"></p>
+  <form id="login">
+    <label>Email operator <input name="email" type="email" autocomplete="username" required></label>
+    <label>Kata sandi <input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Masuk</button>
+  </form>
+  <section id="dashboard" hidden>
+    <div class="actions">
+      <a class="button" href="ec-audit-up3:">Buka aplikasi audit lokal</a>
+      <button id="refresh">Muat ulang hasil</button>
+      <button id="logout">Keluar</button>
+    </div>
+    <p>Untuk audit baru, buka <strong>Jalankan Audit UP3</strong> di PC unit. Pilih GDB atau GeoPackage lokal, lalu sinkronkan rekap setelah audit.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>UP3</th><th>JTM</th><th>JTR</th><th>SR &amp; APP</th><th>Overall</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="hint">Tanggal audit ditampilkan per kelompok. Overall dihitung dari kelompok yang tersedia.</p>
+    <section id="detail" hidden><h2 id="detail-title"></h2><div id="detail-body"></div></section>
+  </section>
+</main>
+</body></html>
