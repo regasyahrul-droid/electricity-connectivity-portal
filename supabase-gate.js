@@ -123,7 +123,13 @@
     const keluar = document.getElementById('btn-keluar');
     if (akun) akun.hidden = false;
     if (info) info.hidden = false;
-    if (nama) nama.textContent = s.nama || s.user || '';
+    const label = s.nama || s.user || '';
+    if (nama && label) {
+      const isiNama = () => { if (nama.textContent !== label) nama.textContent = label; };
+      isiNama();
+      new MutationObserver(isiNama).observe(nama, { childList: true, characterData: true, subtree: true });
+      window.addEventListener('load', isiNama);
+    }
     if (keluar) {
       keluar.addEventListener('click', async (ev) => {
         ev.stopImmediatePropagation();
