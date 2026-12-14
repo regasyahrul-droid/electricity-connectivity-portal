@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Persetujuan Audit · Electricity Connectivity</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<meta name="theme-color" content="#0A6FA8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;
+    font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:#0F172A;
+    background:radial-gradient(circle at 20% 20%,#E0F2FE 0,#F8FAFC 60%,#EFF6FF 100%)}
+  .card{width:100%;max-width:480px;background:#fff;border:1px solid #D6E2EC;border-radius:18px;
+    padding:30px 28px;box-shadow:0 18px 44px rgba(15,23,42,.09)}
+  .head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .head img{width:38px;height:38px;object-fit:contain}
+  .org{font-size:11px;font-weight:700;letter-spacing:.08em;color:#0A6FA8;text-transform:uppercase}
+  h1{margin:4px 0 12px;font-size:21px;font-weight:800;color:#073E63}
+  .meta{background:#F1F8FC;border:1px solid #D6E8F3;border-radius:12px;padding:14px 16px;margin:14px 0;font-size:14px;line-height:1.65}
+  .meta b{color:#073E63}
+  .badge{display:inline-block;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:6px}
+  .ok{background:#DCFCE7;color:#166534}
+  .bad{background:#FEE2E2;color:#991B1B}
+  textarea{width:100%;margin-top:8px;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font:inherit;font-size:14px}
+  .btn{width:100%;margin-top:12px;padding:13px;border:0;border-radius:11px;font:inherit;font-size:15px;font-weight:700;color:#fff;cursor:pointer}
+  .btn:disabled{opacity:.65;cursor:wait}
+  .btn-ok{background:linear-gradient(135deg,#15803D,#16A34A);box-shadow:0 8px 20px rgba(22,163,74,.28)}
+  .btn-bad{background:linear-gradient(135deg,#B91C1C,#DC2626);box-shadow:0 8px 20px rgba(220,38,38,.25)}
+  .btn-alt{display:block;text-align:center;margin-top:14px;color:#0A6FA8;font-size:13px;font-weight:600;text-decoration:none}
+  .note{margin-top:12px;font-size:13px;color:#64748B;line-height:1.55}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="head">
+    <img src="img/logo_pln.png" alt="PLN" onerror="this.style.display='none'">
+    <div class="org">PLN UID Jawa Tengah · Electricity Connectivity</div>
+  </div>
+  <div id="isi"><h1>Memuat detail pengajuan…</h1><p class="note">Mohon tunggu sebentar.</p></div>
+</main>
+<script src="config.supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  const CFG = window.EC_SUPABASE || {};
+  const API = `${(CFG.url || 'https://wbpcojboiuacdlzowima.supabase.co').replace(/\/+$/, '')}/functions/v1/approve-audit`;
+  const qs = new URLSearchParams(location.search);
+  const token = (qs.get('token') || '').trim();
+  let aksi = (qs.get('aksi') || 'approve').toLowerCase() === 'tolak' ? 'tolak' : 'approve';
+  const isi = document.getElementById('isi');
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function renderMeta(q) {
+    const lap = Array.isArray(q.lapisan) ? q.lapisan.map((x) => x === 'APPSR' ? 'SR & APP' : x).join(', ') : (q.lapisan || '-');
+    const fc = q.fc_pilihan && typeof q.fc_pilihan === 'object'
+      ? Object.entries(q.fc_pilihan).filter(([, v]) => v).map(([k, v]) => `${k.toUpperCase()}=${String(v).split('.').pop()}`).join(', ')
+      : '';
+    return `<div class="meta">
+      <div><b>UP3:</b> ${esc(q.up3_nama)} (${esc(q.up3_kode)})</div>
+      <div><b>Pemohon:</b> ${esc(q.pemohon_nama)} (${esc(q.pemohon_user)})</div>
+      <div><b>Layer:</b> ${esc(lap)}</div>
+      ${fc ? `<div style="font-size:12.5px"><b>Tabel FC:</b> ${esc(fc)}</div>` : ''}
+      <div><b>PIC UID:</b> ${esc(q.pic_user)}</div>
+      ${q.catatan ? `<div><b>Catatan UP3:</b> ${esc(q.catatan)}</div>` : ''}
+    </div>`;
+  }
+
+  function renderForm(q) {
+    const isTolak = aksi === 'tolak';
+    isi.innerHTML = `
+      <h1>${isTolak ? 'Tolak Pengajuan Audit?' : 'Setujui &amp; Jalankan Audit?'}</h1>
+      ${renderMeta(q)}
+      ${isTolak ? '<label style="font-size:13px;font-weight:600;color:#334155">Alasan penolakan (opsional)<textarea id="alasan" rows="3" placeholder="mis. Data tabel JTM hari ini belum selesai diunggah..."></textarea></label>' : ''}
+      <button type="button" id="btn-ok" class="btn ${isTolak ? 'btn-bad' : 'btn-ok'}">
+        ${isTolak ? 'Konfirmasi Tolak Pengajuan' : '✅ Konfirmasi Approve &amp; Jalankan di 10.4.2.6'}
+      </button>
+      <a href="#" id="btn-tukar" class="btn-alt">${isTolak ? 'Ubah ke Approve' : 'Ingin menolak pengajuan ini?'}</a>
+      <p id="err" class="note" style="color:#DC2626"></p>
+    `;
+    document.getElementById('btn-tukar').addEventListener('click', (e) => {
+      e.preventDefault();
+      aksi = isTolak ? 'approve' : 'tolak';
+      renderForm(q);
+    });
+    document.getElementById('btn-ok').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-ok');
+      const err = document.getElementById('err');
+      const alasan = document.getElementById('alasan')?.value?.trim() || '';
+      btn.disabled = true; btn.textContent = 'Memproses…'; err.textContent = '';
+      try {
+        const r = await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, aksi, alasan }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+        renderSelesai(j.req);
+      } catch (ex) {
+        err.textContent = 'Gagal memproses: ' + ex.message;
+        btn.disabled = false;
+        btn.textContent = isTolak ? 'Konfirmasi Tolak Pengajuan' : '✅ Konfirmasi Approve & Jalankan di 10.4.2.6';
+      }
+    });
+  }
+
+  function renderSelesai(q) {
+    const ok = q.status !== 'DITOLAK' && q.status !== 'GAGAL';
+    isi.innerHTML = `
+      <h1>${q.status === 'APPROVED' ? '✅ Pengajuan Disetujui!' : q.status === 'DITOLAK' ? '❌ Pengajuan Ditolak' : 'Pengajuan Sudah Diputuskan'}</h1>
+      <span class="badge ${ok ? 'ok' : 'bad'}">${esc(q.status)}</span>
+      ${renderMeta(q)}
+      <p class="note">${
+        q.status === 'APPROVED'
+          ? 'Server <b>10.4.2.6</b> akan otomatis menjalankan audit dalam ≤15 detik dan langsung memperbarui dashboard.'
+          : q.diputus_oleh ? `Diputus oleh: <b>${esc(q.diputus_oleh)}</b>` : ''
+      }</p>
+      <a class="btn-alt" href="./">Buka Dashboard Electricity Connectivity →</a>
+    `;
+  }
+
+  if (!token) {
+    isi.innerHTML = '<h1>Tautan tidak valid</h1><p class="note">Token persetujuan tidak ditemukan.</p>';
+    return;
+  }
+
+  fetch(`${API}?token=${encodeURIComponent(token)}&format=json`, { cache: 'no-store' })
+    .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+    .then(({ ok, j }) => {
+      if (!ok || !j.req) throw new Error(j.error || 'Token tidak ditemukan');
+      if (j.used || j.req.status !== 'MENUNGGU_APPROVE') renderSelesai(j.req);
+      else renderForm(j.req);
+    })
+    .catch((e) => {
+      isi.innerHTML = `<h1>Tautan tidak valid</h1><p class="note">${esc(e.message)}</p>`;
+    });
+})();
+</script>
+</body>
+</html>
