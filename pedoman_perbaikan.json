@@ -1,0 +1,867 @@
+{
+ "umum": [
+  "Unduh Excel temuan UP3, lalu saring per penyulang dan per kode rule. Kerjakan satu penyulang sampai tuntas.",
+  "Kerjakan berurutan: Topologi -> Geometri -> Atribut -> Elektris. Perbaikan sambungan sering ikut menghilangkan temuan lain (mis. R43 yang tersambung membereskan R30 & R42 di hilirnya).",
+  "Di ArcGIS Pro, tambahkan tabel UP3 dari koneksi database (.sde). Bila 'Tulis hasil pengecekan ke database' aktif, pakai Select By Attributes `qc_jumlah_masalah > 0` atau kolom qc_<kode> untuk menyorot fitur bermasalah.",
+  "Aktifkan Snapping (Edit > Snapping: Point, End, Vertex, Edge) sebelum menggeser ujung garis, supaya titik benar-benar menyatu, bukan hanya berdekatan.",
+  "Isi atribut sesuai domain SKDIR 449 (lihat sheet 'Kamus rule' di Excel). Untuk banyak fitur sekaligus pakai Calculate Field pada fitur terpilih.",
+  "Simpan edit, lalu jalankan audit ulang dari web. Skor & temuan minggu berikutnya menunjukkan hasil perbaikan."
+ ],
+ "rule": [
+  {
+   "layer": "JTR",
+   "field": "R1_JTR_TRAFO",
+   "kode": "R1",
+   "kategori": "Topologi",
+   "judul": "Rantai JTR tidak berpangkal di Trafo/Gardu-nya sendiri",
+   "kolom_db": "qc_r1_rantai_tidak_dari_trafo",
+   "arti": "Rangkaian ruas JTR yang saling tersambung tidak berpangkal di Trafo atau poligon Gardu dengan LOCATION yang sama.",
+   "sebab": "Titik awal JTR digambar di tiang tanpa menyentuh trafo; LOCATION menunjuk gardu lain; JTR melayang.",
+   "langkah": [
+    "Zoom ke titik temuan, telusuri rantai ke arah gardu.",
+    "Geser vertex pangkal ruas pertama (snapping aktif) tepat ke titik Trafo gardunya.",
+    "Bila rantai memang milik gardu lain, perbaiki LOCATION seluruh rantai.",
+    "Audit ulang; temuan R30/R35 di rantai yang sama biasanya ikut hilang."
+   ],
+   "kolom": "Geometri JTR, LOCATION JTR, Trafo, Gardu"
+  },
+  {
+   "layer": "JTR",
+   "field": "R29_JTR_PERCABANGAN",
+   "kode": "R29",
+   "kategori": "Topologi",
+   "judul": "JTR percabangan tidak menempel ke JTR utama",
+   "kolom_db": "qc_r29_percabangan_lepas",
+   "arti": "Ruas percabangan tidak menempel ke JTR utama dengan LOCATION yang sama.",
+   "sebab": "Ujung cabang berhenti sedikit sebelum JTR utama (undershoot) atau menempel di tengah garis tanpa vertex.",
+   "langkah": [
+    "Snap ujung pangkal cabang ke vertex JTR utama.",
+    "Bila jatuh di tengah garis, tambahkan vertex di JTR utama pada titik itu (Edit Vertices) lalu snap.",
+    "Pastikan LOCATION cabang sama dengan JTR utama."
+   ],
+   "kolom": "Geometri JTR, LOCATION"
+  },
+  {
+   "layer": "JTR",
+   "field": "R30_JTR_FLOW_SOURCE",
+   "kode": "R30",
+   "kategori": "Topologi",
+   "judul": "JTR terisolasi, tidak ada jalur ke Trafo",
+   "kolom_db": "qc_r30_terisolasi_dari_trafo",
+   "arti": "Ruas JTR tidak punya jalur sambungan ke Trafo (terisolasi).",
+   "sebab": "Ada celah di salah satu ruas hulu, atau seluruh rantai tidak berpangkal di trafo.",
+   "langkah": [
+    "Telusuri ke arah trafo sampai menemukan celah (biasanya ada temuan R43/R42 di sekitarnya).",
+    "Sambungkan celah dengan snapping.",
+    "Pastikan pangkal rantai menempel trafo (R1/R35)."
+   ],
+   "kolom": "Geometri JTR, Trafo"
+  },
+  {
+   "layer": "JTR",
+   "field": "R35_JTR_TRAFO",
+   "kode": "R35",
+   "kategori": "Topologi",
+   "judul": "Ruas pangkal tidak menempel Trafo yang LOCATION-nya cocok",
+   "kolom_db": "qc_r35_pangkal_tidak_di_trafo",
+   "arti": "Ruas pangkal rantai tidak menempel Trafo/Gardu yang LOCATION-nya cocok.",
+   "sebab": "Pangkal menempel trafo gardu lain, atau LOCATION ruas salah.",
+   "langkah": [
+    "Cek trafo yang disentuh pangkal ruas & LOCATION-nya.",
+    "Bila sambungannya benar, samakan LOCATION ruas dengan gardu itu.",
+    "Bila sambungannya salah, pindahkan pangkal ke trafo gardu yang benar."
+   ],
+   "kolom": "LOCATION JTR, Trafo"
+  },
+  {
+   "layer": "JTR",
+   "field": "R42_JTR_PUTUS",
+   "kode": "R42",
+   "kategori": "Topologi",
+   "judul": "JTR satu penyulang & satu gardu terpecah (putus)",
+   "kolom_db": "qc_r42_jtr_terputus",
+   "arti": "JTR satu penyulang & satu gardu terpecah menjadi beberapa kelompok yang tidak tersambung.",
+   "sebab": "Ada ujung yang belum tersnap di antara kelompok ruas.",
+   "langkah": [
+    "Cari celah antar kelompok (perhatikan temuan R43 di sekitar).",
+    "Sambungkan dengan snapping.",
+    "Bila memang jurusan terpisah, pastikan tiap jurusan berpangkal di trafo gardunya."
+   ],
+   "kolom": "Geometri JTR, PENYULANG, LOCATION"
+  },
+  {
+   "layer": "JTR",
+   "field": "R43_JTR_SAMBUNG_UJUNG",
+   "kode": "R43",
+   "kategori": "Topologi",
+   "judul": "Ujung JTR belum menyatu di vertex JTR/Trafo",
+   "kolom_db": "qc_r43_ujung_belum_menyatu",
+   "arti": "Ujung ruas berdekatan dengan JTR gardunya sendiri (PENYULANG & LOCATION sama) atau Trafo-nya (dalam radius audit) tapi belum menyatu. Ujung yang dekat JTR gardu lain (beda LOCATION) tidak wajib menempel. Ruas yang menempel Trafo selokasi atau berada di poligon Gardu sendiri (mis. tersambung lewat LVCABLE) dianggap tersambung, sama dengan R1/R35.",
+   "sebab": "Snapping tidak aktif saat digitasi; selisih beberapa cm s.d. puluhan cm.",
+   "langkah": [
+    "Keterangan menyebut ujung (AWAL/AKHIR), jarak, dan OID tetangga.",
+    "Geser ujung itu dengan snapping ke vertex tetangga yang disebut.",
+    "Bila sambungan seharusnya di tengah garis, tambahkan vertex di garis tetangga."
+   ],
+   "kolom": "Geometri JTR"
+  },
+  {
+   "layer": "JTR",
+   "field": "R31_JTR_FLOW_ARAH",
+   "kode": "R31",
+   "kategori": "Geometri",
+   "judul": "Arah digitasi JTR terbalik (hilir ke hulu)",
+   "kolom_db": "qc_r31_arah_digitasi_terbalik",
+   "arti": "Arah digitasi ruas terbalik: titik awal ada di sisi hilir, bukan di sisi trafo.",
+   "sebab": "Garis digambar dari ujung jaringan ke arah gardu.",
+   "langkah": [
+    "Pilih ruas, Modify Features > Flip (Reshape).",
+    "Cek ruas sebelah hilirnya; biasanya beberapa ruas berurutan terbalik bersama."
+   ],
+   "kolom": "Arah geometri JTR"
+  },
+  {
+   "layer": "JTR",
+   "field": "R34_JTR_DUPLIKAT",
+   "kode": "R34",
+   "kategori": "Geometri",
+   "judul": "Ruas JTR ganda (geometri & DESCRIPTION sama)",
+   "kolom_db": "qc_r34_ruas_duplikat",
+   "arti": "Ada dua ruas atau lebih dengan geometri & DESCRIPTION sama persis.",
+   "sebab": "Copy-paste ganda atau impor data dua kali.",
+   "langkah": [
+    "Pilih ruas kembar (OID lain disebut di keterangan).",
+    "Hapus ruas yang atributnya kurang lengkap, sisakan satu.",
+    "Untuk jumlah banyak: Find Identical (Shape, DESCRIPTION), tinjau hasilnya, lalu hapus duplikat."
+   ],
+   "kolom": "Geometri, DESCRIPTION"
+  },
+  {
+   "layer": "JTR",
+   "field": "R27_LOKASI_MATCH",
+   "kode": "R27",
+   "kategori": "Atribut",
+   "judul": "LOCATION JTR kosong / tidak cocok dgn Gardu mana pun",
+   "kolom_db": "qc_r27_location_tidak_cocok_gardu",
+   "arti": "LOCATION JTR kosong atau tidak sama dengan LOCATION/DESCRIPTION Gardu mana pun.",
+   "sebab": "Salah ketik, beda spasi/huruf/garis miring, atau gardu belum ada di layer Gardu.",
+   "langkah": [
+    "Identifikasi gardu yang menyuplai ruas (lihat trafo di pangkal rantai).",
+    "Salin LOCATION gardu persis apa adanya ke LOCATION JTR (Calculate Field untuk satu rantai).",
+    "Bila gardu belum ada, tambahkan poligon Gardu & Trafo-nya dulu."
+   ],
+   "kolom": "LOCATION"
+  },
+  {
+   "layer": "JTR",
+   "field": "R44_JTR_MIKRO",
+   "kode": "R44",
+   "kategori": "Geometri",
+   "judul": "Segmen JTR mikro (< 0,5 m), kemungkinan salah split",
+   "kolom_db": "qc_r44_segmen_mikro",
+   "arti": "Segmen JTR sangat pendek (< 0,5 m), biasanya sisa pemotongan (split) yang salah. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Split di titik yang hampir sama atau sisa edit.",
+   "langkah": [
+    "Merge segmen dengan ruas sebelahnya yang atributnya sama (Modify Features > Merge).",
+    "Bila sampah digitasi, hapus lalu pastikan ruas di kiri-kanannya tetap tersambung."
+   ],
+   "kolom": "Panjang geometri"
+  },
+  {
+   "layer": "JTR",
+   "field": "R45_JTR_KONDUKTOR",
+   "kode": "R45",
+   "kategori": "Atribut",
+   "judul": "TYPE_JTR kosong / di luar domain SKDIR 449",
+   "kolom_db": "qc_r45_konduktor_tidak_standar",
+   "arti": "TYPE_JTR kosong atau tidak ada di domain SKDIR 449 (NFA2X-T, NYFGbY, A3C, BCC).",
+   "sebab": "Belum diisi, salah tulis (mis. 'NFA2X T', 'LVTIC'), atau memakai istilah lama.",
+   "langkah": [
+    "Isi sesuai kondisi lapangan/berita acara.",
+    "Samakan penulisan dengan domain (Calculate Field untuk nilai yang sama).",
+    "Nilai ini dipakai SINCAL untuk R/X/KHA penghantar."
+   ],
+   "kolom": "TYPE_JTR"
+  },
+  {
+   "layer": "JTR",
+   "field": "R46_JTR_PENAMPANG",
+   "kode": "R46",
+   "kategori": "Atribut",
+   "judul": "Penampang JTR kosong / di luar domain SKDIR 449 / berisi tegangan",
+   "kolom_db": "qc_r46_penampang_tidak_standar",
+   "arti": "UKURAN_PENGHANTAR_TR kosong, tidak ada di domain, atau berisi angka tegangan.",
+   "sebab": "Ditulis format kabel lengkap ('3x70+50'), satuan ikut ditulis, atau terisi 220/380.",
+   "langkah": [
+    "Isi angka mm2 penampang fasa saja: 10, 16, 25, 35, 50, 70, 95, 120, 150, 240.",
+    "'3x70+50' ditulis '70'; '35 mm2' ditulis '35'."
+   ],
+   "kolom": "UKURAN_PENGHANTAR_TR"
+  },
+  {
+   "layer": "JTR",
+   "field": "R47_JTR_FASA",
+   "kode": "R47",
+   "kategori": "Atribut",
+   "judul": "Fasa JTR tidak konsisten / melebihi fasa Trafo gardunya",
+   "kolom_db": "qc_r47_fasa_tidak_sesuai_trafo",
+   "arti": "FASA & POSISI_FASA tidak konsisten, atau JTR punya fasa lebih banyak dari trafo gardunya.",
+   "sebab": "1 fasa dengan posisi RST, POSISI_FASA kosong, atau trafo 1 fasa menyuplai JTR 3 fasa.",
+   "langkah": [
+    "Aturan: 1 FASA -> R / S / T; 2 FASA -> R-S / R-T / S-T; 3 FASA -> RST.",
+    "Cek fasa trafo gardunya; posisi fasa JTR harus bagian dari fasa trafo.",
+    "Perbaiki JTR (atau trafo bila trafonya yang salah)."
+   ],
+   "kolom": "FASA, POSISI_FASA, Trafo (via LOCATION)"
+  },
+  {
+   "layer": "JTR",
+   "field": "R48_JTR_DOMAIN",
+   "kode": "R48",
+   "kategori": "Atribut",
+   "judul": "Atribut JTR di luar domain SKDIR 449 (STATUS, BAHAN_KONDUKTOR, dll.)",
+   "kolom_db": "qc_r48_atribut_di_luar_domain_449",
+   "arti": "Ada atribut ber-domain yang nilainya tidak ada di daftar baku SKDIR 449.",
+   "sebab": "Salah ketik, singkatan, atau nilai lama (mis. STATUS 'AKTIF', VOLTAGE_LEVEL '0.4 KV').",
+   "langkah": [
+    "Keterangan menyebut kolom dan nilai yang salah.",
+    "Ganti dengan nilai baku (sheet 'Kamus rule' / referensi_449.json).",
+    "Gunakan Calculate Field per nilai salah untuk perbaikan massal."
+   ],
+   "kolom": "STATUS, BAHAN_KONDUKTOR, HANTARAN_NETRAL, SIRKUIT, VOLTAGE_LEVEL, dll."
+  },
+  {
+   "layer": "JTR",
+   "field": "R49_JTR_LOOP",
+   "kode": "R49",
+   "kategori": "Topologi",
+   "judul": "Jaringan TR tidak radial (loop dalam satu LOCATION)",
+   "kolom_db": "qc_r49_loop_tidak_radial",
+   "arti": "Jaringan TR tidak radial: ruas menutup loop di dalam jaringan satu LOCATION. JTR LOCATION lain yang bertemu di satu titik/tiang tidak dinilai salah, hanya diberi KETERANGAN (pastikan tidak dijumper).",
+   "sebab": "Digitasi melipat/ganda membentuk cincin, atau cabang JTR satu LOCATION tersambung balik ke jaringannya sendiri.",
+   "langkah": [
+    "Cek di lapangan apakah titik itu memang batas antar-gardu (normally open).",
+    "Bila terbuka, putuskan sambungan di GIS (pisahkan vertex ujung beberapa cm) sesuai kondisi.",
+    "Bila salah LOCATION, perbaiki LOCATION agar satu gardu.",
+    "SINCAL membaca titik tersambung sebagai jaringan tersambung, jadi wajib diputus bila terbuka."
+   ],
+   "kolom": "Geometri JTR, LOCATION"
+  },
+  {
+   "layer": "JTR",
+   "field": "R50_JTR_KHA",
+   "kode": "R50",
+   "kategori": "Elektris",
+   "judul": "Arus beban per fasa melebihi KHA konduktor",
+   "kolom_db": "qc_r50_beban_melebihi_kha",
+   "arti": "Estimasi arus beban per fasa di ruas melebihi KHA konduktornya. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Data pelanggan (DAYA_KONTRAK/POSISI_FASA) atau penampang salah, atau memang beban berlebih.",
+   "langkah": [
+    "Verifikasi penampang & TYPE_JTR ruas (R45/R46).",
+    "Verifikasi daya kontrak & fasa pelanggan hilir (A6/A7/A9).",
+    "Bila data benar: usulkan penyeimbangan beban / uprating penghantar sebagai temuan teknis.",
+    "Catatan: beban dihitung dari daya kontrak x faktor kebersamaan (estimasi, bukan load-flow)."
+   ],
+   "kolom": "TYPE_JTR, UKURAN_PENGHANTAR_TR, DAYA_KONTRAK, POSISI_FASA, KAPASITAS_TRAFO"
+  },
+  {
+   "layer": "JTR",
+   "field": "R51_JTR_DROP",
+   "kode": "R51",
+   "kategori": "Elektris",
+   "judul": "Estimasi jatuh tegangan cabang TR > 15%",
+   "kolom_db": "qc_r51_jatuh_tegangan_lebih_15",
+   "arti": "Estimasi jatuh tegangan dari trafo sampai ruas ini lebih dari 15%. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Jurusan terlalu panjang, penampang kecil, beban besar, atau geometri 'nyasar' sehingga panjang tidak wajar.",
+   "langkah": [
+    "Pastikan tidak ada ruas sangat panjang akibat titik salah (cek panjang di tabel atribut).",
+    "Cek penampang & beban seperti R50.",
+    "Bila data benar: usulan pecah jurusan / sisip trafo."
+   ],
+   "kolom": "Panjang, UKURAN_PENGHANTAR_TR, FASA, DAYA_KONTRAK"
+  },
+  {
+   "layer": "JTR",
+   "field": "R52_JTR_TAPERING",
+   "kode": "R52",
+   "kategori": "Elektris",
+   "judul": "Penampang hulu lebih kecil dari hilir (bottleneck)",
+   "kolom_db": "qc_r52_penampang_bottleneck",
+   "arti": "Penampang ruas hulu lebih kecil dari ruas hilir yang disuplainya (bottleneck). EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Biasanya salah isi atribut penampang di salah satu ruas.",
+   "langkah": [
+    "Bandingkan UKURAN_PENGHANTAR_TR ruas ini dengan ruas hilir (OID di keterangan).",
+    "Perbaiki yang salah sesuai lapangan."
+   ],
+   "kolom": "UKURAN_PENGHANTAR_TR"
+  },
+  {
+   "layer": "SR",
+   "field": "S1_SR_KE_JTR",
+   "kode": "S1",
+   "kategori": "Topologi",
+   "judul": "SR melayang, tidak tersambung ke JTR",
+   "kolom_db": "qc_s1_sr_tidak_ke_jtr",
+   "arti": "Titik awal SR tidak menyatu ke JTR, langsung maupun lewat SR lain (SR melayang).",
+   "sebab": "Undershoot saat digitasi atau JTR di dekatnya belum ada.",
+   "langkah": [
+    "Snap titik awal SR ke garis/vertex JTR terdekat.",
+    "Untuk SR berantai (seri), snap ke ujung SR sebelumnya.",
+    "Bila JTR belum ada di GIS, tambahkan JTR-nya dulu."
+   ],
+   "kolom": "Geometri SR, JTR"
+  },
+  {
+   "layer": "SR",
+   "field": "S2_SR_KE_APP",
+   "kode": "S2",
+   "kategori": "Topologi",
+   "judul": "Ujung SR menggantung, tidak berakhir di APP",
+   "kolom_db": "qc_s2_sr_tidak_ke_app",
+   "arti": "Titik akhir SR tidak berakhir di APP maupun di awal SR lanjutan (SR menggantung).",
+   "sebab": "APP belum digambar, atau ujung SR tidak tepat di titik APP.",
+   "langkah": [
+    "Snap titik akhir SR ke titik APP pelanggannya.",
+    "Bila APP belum ada, tambahkan APP dengan atribut lengkap."
+   ],
+   "kolom": "Geometri SR, APP"
+  },
+  {
+   "layer": "SR",
+   "field": "S3_SR_ARAH",
+   "kode": "S3",
+   "kategori": "Geometri",
+   "judul": "Arah digitasi SR terbalik (seharusnya JTR ke APP)",
+   "kolom_db": "qc_s3_arah_digitasi_terbalik",
+   "arti": "Arah digitasi SR terbalik; seharusnya dari JTR (awal) ke APP (akhir).",
+   "sebab": "SR digambar dari rumah pelanggan ke tiang.",
+   "langkah": [
+    "Pilih SR, Modify Features > Flip."
+   ],
+   "kolom": "Arah geometri SR"
+  },
+  {
+   "layer": "SR",
+   "field": "S4_SR_DUPLIKAT",
+   "kode": "S4",
+   "kategori": "Geometri",
+   "judul": "SR ganda / bertumpuk",
+   "kolom_db": "qc_s4_sr_duplikat",
+   "arti": "SR kembar: kedua ujung & panjang sama.",
+   "sebab": "Digitasi atau impor ganda.",
+   "langkah": [
+    "Hapus salah satu SR (OID lain disebut di keterangan), sisakan yang atributnya lengkap."
+   ],
+   "kolom": "Geometri SR"
+  },
+  {
+   "layer": "SR",
+   "field": "S5_SR_PENDEK",
+   "kode": "S5",
+   "kategori": "Geometri",
+   "judul": "SR terlalu pendek (patahan < 1 m)",
+   "kolom_db": "qc_s5_sr_terlalu_pendek",
+   "arti": "SR lebih pendek dari batas minimum (1 m): patahan atau sampah digitasi. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Sisa split / klik ganda.",
+   "langkah": [
+    "Hapus patahan, atau Merge dengan SR sambungannya.",
+    "Pastikan APP tetap tersambung ke SR setelah dihapus."
+   ],
+   "kolom": "Panjang geometri SR"
+  },
+  {
+   "layer": "SR",
+   "field": "S6_SR_LOKASI",
+   "kode": "S6",
+   "kategori": "Atribut",
+   "judul": "LOCATION SR kosong / beda dgn JTR penyuplai",
+   "kolom_db": "qc_s6_location_beda_jtr",
+   "arti": "LOCATION SR kosong atau berbeda dengan LOCATION JTR yang menyuplai.",
+   "sebab": "LOCATION tidak diperbarui saat SR dipindah gardu, atau belum diisi.",
+   "langkah": [
+    "Samakan LOCATION SR dengan JTR penyuplainya (nilai acuan ada di keterangan).",
+    "Perbaikan massal: pilih SR per gardu lalu Calculate Field."
+   ],
+   "kolom": "LOCATION"
+  },
+  {
+   "layer": "SR",
+   "field": "S7_SR_PANJANG",
+   "kode": "S7",
+   "kategori": "Geometri",
+   "judul": "SR terlalu panjang, titik APP kemungkinan nyasar",
+   "kolom_db": "qc_s7_sr_terlalu_panjang",
+   "arti": "SR terlalu panjang (> 100 m); biasanya titik APP/pelanggan nyasar. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Koordinat pelanggan dari sumber lain tidak akurat sehingga SR tertarik jauh.",
+   "langkah": [
+    "Cek posisi APP terhadap rumah/bangunan pelanggan (citra satelit).",
+    "Pindahkan APP ke lokasi benar lalu sesuaikan ujung SR.",
+    "Bila memang panjang di lapangan, catat sebagai kondisi khusus."
+   ],
+   "kolom": "Panjang geometri SR, APP"
+  },
+  {
+   "layer": "SR",
+   "field": "S8_SR_IDPEL",
+   "kode": "S8",
+   "kategori": "Atribut",
+   "judul": "ID_PELANGGAN SR kosong / salah format / tanpa pasangan APP",
+   "kolom_db": "qc_s8_idpel_tidak_valid",
+   "arti": "ID_PELANGGAN SR kosong, bukan 12 digit, atau tidak punya pasangan di layer APP.",
+   "sebab": "Kolom bertipe angka sehingga tersimpan '...0', ada spasi, atau IDPEL salah ketik.",
+   "langkah": [
+    "Isi IDPEL 12 digit sama dengan APP yang disambung SR.",
+    "Pastikan tipe kolom teks (bukan double) agar tidak berakhiran '.0'."
+   ],
+   "kolom": "ID_PELANGGAN"
+  },
+  {
+   "layer": "SR",
+   "field": "S9_SR_KONDUKTOR",
+   "kode": "S9",
+   "kategori": "Atribut",
+   "judul": "JENIS_STLTR / penampang SR di luar domain SKDIR 449",
+   "kolom_db": "qc_s9_konduktor_penampang_tidak_standar",
+   "arti": "JENIS_STLTR atau UKURAN_PENGHANTAR_TR SR tidak sesuai domain SKDIR 449.",
+   "sebab": "Kosong, salah tulis, atau format kabel lengkap.",
+   "langkah": [
+    "JENIS_STLTR: NFA2X-T, NYFGBY, atau CU.",
+    "UKURAN_PENGHANTAR_TR: angka mm2 saja (10, 16, 25, 35, ...)."
+   ],
+   "kolom": "JENIS_STLTR, UKURAN_PENGHANTAR_TR"
+  },
+  {
+   "layer": "SR",
+   "field": "S10_SR_FASA",
+   "kode": "S10",
+   "kategori": "Atribut",
+   "judul": "Fasa SR tidak konsisten / melebihi JTR penyuplai",
+   "kolom_db": "qc_s10_fasa_tidak_sesuai_jtr",
+   "arti": "Fasa SR tidak konsisten atau melebihi fasa JTR penyuplai. EXCEPTION: tetap ditandai WARNING di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "SR 3 fasa di JTR 1 fasa, atau posisi fasa SR bukan bagian dari posisi JTR.",
+   "langkah": [
+    "Cek FASA/POSISI_FASA JTR penyuplai.",
+    "Perbaiki SR (atau JTR bila JTR yang salah)."
+   ],
+   "kolom": "FASA, POSISI_FASA"
+  },
+  {
+   "layer": "SR",
+   "field": "S11_SR_DOMAIN",
+   "kode": "S11",
+   "kategori": "Atribut",
+   "judul": "Atribut SR di luar domain SKDIR 449 (TYPE_STL, STATUS, dll.)",
+   "kolom_db": "qc_s11_atribut_di_luar_domain_449",
+   "arti": "Atribut SR ber-domain (TYPE_STL, STATUS, BAHAN_KONDUKTOR, HANTARAN_NETRAL, dll.) di luar daftar baku.",
+   "sebab": "Salah ketik atau nilai lama.",
+   "langkah": [
+    "Ganti dengan nilai baku SKDIR 449 sesuai keterangan."
+   ],
+   "kolom": "Atribut ber-domain SR"
+  },
+  {
+   "layer": "APP",
+   "field": "A1_APP_SR",
+   "kode": "A1",
+   "kategori": "Topologi",
+   "judul": "APP tidak tersambung ke SR (APP jomblo)",
+   "kolom_db": "qc_a1_app_tanpa_sr",
+   "arti": "APP tidak tersambung ke ujung SR mana pun (APP jomblo).",
+   "sebab": "SR belum digambar, atau ujung SR tidak tepat di titik APP.",
+   "langkah": [
+    "Snap ujung akhir SR ke titik APP.",
+    "Bila SR belum ada, gambar SR dari JTR terdekat ke APP."
+   ],
+   "kolom": "Geometri APP, SR"
+  },
+  {
+   "layer": "APP",
+   "field": "A2_APP_FASA",
+   "kode": "A2",
+   "kategori": "Atribut",
+   "judul": "Fasa APP kosong (wajib utk Maximo)",
+   "kolom_db": "qc_a2_fasa_kosong",
+   "arti": "Kolom fasa APP kosong (wajib untuk Maximo & SINCAL).",
+   "sebab": "Data pelanggan belum dilengkapi.",
+   "langkah": [
+    "Isi FASA (1 FASA / 3 FASA) dan POSISI_FASA (R/S/T atau RST) sesuai data pelanggan/lapangan."
+   ],
+   "kolom": "FASA, POSISI_FASA"
+  },
+  {
+   "layer": "APP",
+   "field": "A3_APP_LOKASI",
+   "kode": "A3",
+   "kategori": "Atribut",
+   "judul": "LOCATION APP kosong / beda dgn SR penyambung",
+   "kolom_db": "qc_a3_location_beda_sr",
+   "arti": "LOCATION APP kosong atau berbeda dengan SR yang menyambungnya.",
+   "sebab": "LOCATION tidak ikut diperbarui saat pelanggan dipindah gardu.",
+   "langkah": [
+    "Samakan LOCATION APP dengan SR penyambung (acuan di keterangan)."
+   ],
+   "kolom": "LOCATION"
+  },
+  {
+   "layer": "APP",
+   "field": "A4_APP_IDPEL",
+   "kode": "A4",
+   "kategori": "Atribut",
+   "judul": "ID_PELANGGAN APP kosong / bukan 12 digit / berakhiran .0",
+   "kolom_db": "qc_a4_idpel_tidak_valid",
+   "arti": "ID_PELANGGAN APP kosong, bukan 12 digit, berakhiran '.0', atau ada spasi.",
+   "sebab": "Kolom bertipe angka atau hasil salin dari Excel.",
+   "langkah": [
+    "Isi IDPEL 12 digit sebagai teks.",
+    "Hapus '.0' dan spasi (Calculate Field dengan fungsi replace/strip)."
+   ],
+   "kolom": "ID_PELANGGAN"
+  },
+  {
+   "layer": "APP",
+   "field": "A5_APP_IDPEL_GANDA",
+   "kode": "A5",
+   "kategori": "Atribut",
+   "judul": "ID_PELANGGAN APP ganda (beban terhitung dobel)",
+   "kolom_db": "qc_a5_idpel_ganda",
+   "arti": "Satu ID_PELANGGAN muncul lebih dari sekali di APP; beban pelanggan terhitung ganda.",
+   "sebab": "APP digambar dua kali atau IDPEL salah ketik pada salah satu titik.",
+   "langkah": [
+    "Bandingkan APP kembar (OID lain di keterangan).",
+    "Hapus titik duplikat, atau perbaiki IDPEL yang salah."
+   ],
+   "kolom": "ID_PELANGGAN"
+  },
+  {
+   "layer": "APP",
+   "field": "A6_APP_DAYA",
+   "kode": "A6",
+   "kategori": "Atribut",
+   "judul": "DAYA_KONTRAK kosong / di luar domain SKDIR 449 / salah satuan",
+   "kolom_db": "qc_a6_daya_tidak_standar",
+   "arti": "DAYA_KONTRAK kosong, nol/negatif, atau salah satuan (kVA). Daya yang tidak ada di domain SKDIR 449 hanya ditandai KETERANGAN di peta (data unit), tidak dinilai.",
+   "sebab": "Ditulis kVA (2,2 -> 2.200 VA), nilai lama, atau kosong.",
+   "langkah": [
+    "Isi dalam VA sesuai golongan: 450, 900, 1300, 2200, 3500, 4400, 5500, 6600, 7700, 10600, ...",
+    "Rujuk data pelanggan resmi (AP2T)."
+   ],
+   "kolom": "DAYA_KONTRAK"
+  },
+  {
+   "layer": "APP",
+   "field": "A7_APP_DAYA_FASA",
+   "kode": "A7",
+   "kategori": "Atribut",
+   "judul": "Daya kontrak tidak cocok dgn jumlah fasa APP",
+   "kolom_db": "qc_a7_daya_fasa_tidak_cocok",
+   "arti": "Daya kontrak tidak cocok dengan jumlah fasa: >= 10.600 VA umumnya 3 fasa (11.000 VA boleh 1 fasa), <= 5.500 VA umumnya 1 fasa. Daya di luar domain SKDIR 449 tidak dinilai. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "FASA atau DAYA_KONTRAK salah isi.",
+   "langkah": [
+    "Verifikasi ke data pelanggan resmi.",
+    "Perbaiki FASA/POSISI_FASA atau DAYA_KONTRAK yang salah."
+   ],
+   "kolom": "DAYA_KONTRAK, FASA, POSISI_FASA"
+  },
+  {
+   "layer": "APP",
+   "field": "A8_APP_FASA_HULU",
+   "kode": "A8",
+   "kategori": "Atribut",
+   "judul": "Fasa APP tidak konsisten / bukan bagian fasa SR-JTR penyuplai",
+   "kolom_db": "qc_a8_fasa_tidak_sesuai_hulu",
+   "arti": "Fasa APP tidak konsisten atau bukan bagian dari fasa SR/JTR yang menyuplai. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "APP fasa R tersambung ke JTR fasa S, atau APP 3 fasa di JTR 1 fasa.",
+   "langkah": [
+    "Cek posisi fasa SR/JTR penyuplai.",
+    "Perbaiki POSISI_FASA APP sesuai fasa sambungan di lapangan."
+   ],
+   "kolom": "FASA, POSISI_FASA"
+  },
+  {
+   "layer": "APP",
+   "field": "A9_APP_SEBARAN_FASA",
+   "kode": "A9",
+   "kategori": "Atribut",
+   "judul": "Pelanggan 1 fasa di JTR 3 fasa menumpuk di satu fasa (nilai default)",
+   "kolom_db": "qc_a9_fasa_menumpuk_satu_fasa",
+   "arti": "Pelanggan 1 fasa di JTR 3 fasa satu gardu hampir semuanya tercatat di satu fasa (>= 95%). EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Nilai default (mis. semua 'R') saat migrasi, bukan hasil pengukuran.",
+   "langkah": [
+    "Isi POSISI_FASA sesuai fasa sambungan sebenarnya (data lapangan/pengukuran).",
+    "Penumpukan di satu fasa membuat simulasi SINCAL tidak seimbang dan gagal konvergen."
+   ],
+   "kolom": "POSISI_FASA"
+  },
+  {
+   "layer": "APP",
+   "field": "A10_APP_DOMAIN",
+   "kode": "A10",
+   "kategori": "Atribut",
+   "judul": "Atribut APP di luar domain SKDIR 449 (MCB, BOX_APP, dll.)",
+   "kolom_db": "qc_a10_atribut_di_luar_domain_449",
+   "arti": "Atribut APP ber-domain (AMPERE_MCB, BOX_APP, JENIS_LAYANAN, MERK_kWh, STATUS, dll.) di luar daftar baku. AMPERE_MCB di luar domain hanya ditandai KETERANGAN (tidak dinilai); atribut lain tetap dinilai.",
+   "sebab": "Nilai lama atau tidak ada di domain (mis. MCB 40 A).",
+   "langkah": [
+    "Ganti dengan nilai baku SKDIR 449 sesuai keterangan."
+   ],
+   "kolom": "Atribut ber-domain APP"
+  },
+  {
+   "layer": "JTM",
+   "field": "M01_JTM_NOT_ROOT",
+   "kode": "M1",
+   "kategori": "Topologi",
+   "judul": "Kluster JTM tidak sampai ke pangkal MVCABLE (not reached root)",
+   "kolom_db": "qc_m1_tidak_sampai_root",
+   "arti": "Kluster JTM tidak tersambung sampai pangkal MVCABLE (kabel keluar GI). Dinilai PER PENYULANG (spt model SINCAL): bila jalur suatu penyulang hanya tersambung lewat ruas berlabel penyulang lain (mis. ruas DC digambar sekali), ruas titik masuknya saja yang dicatat; ruas hilirnya tidak dihitung salah.",
+   "sebab": "Ada celah di jalur hulu, MVCABLE pangkal belum ada, atau ruas bersama/DC digambar satu garis dengan PENYULANG feeder lain.",
+   "langkah": [
+    "Telusuri ke arah GI, cari celah/ujung yang belum tersnap.",
+    "Sambungkan; pastikan MVCABLE pangkal penyulang ada dan tersambung."
+   ],
+   "kolom": "Geometri JTM, MVCABLE"
+  },
+  {
+   "layer": "JTM",
+   "field": "M02_JTM_PUTUS",
+   "kode": "M2",
+   "kategori": "Topologi",
+   "judul": "JTM terputus total, tidak tersnap ke JTM/MVCABLE mana pun",
+   "kolom_db": "qc_m2_jtm_terputus",
+   "arti": "Ruas JTM terputus total, tidak tersnap ke JTM/MVCABLE mana pun.",
+   "sebab": "Undershoot/overshoot saat digitasi.",
+   "langkah": [
+    "Snap kedua ujung ke vertex JTM/MVCABLE terdekat."
+   ],
+   "kolom": "Geometri JTM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M03_JTM_LOOP",
+   "kode": "M3",
+   "kategori": "Topologi",
+   "judul": "JTM membentuk closed loop (jaringan tidak radial)",
+   "kolom_db": "qc_m3_closed_loop",
+   "arti": "JTM membentuk loop tertutup di dalam SATU penyulang; jaringan tidak radial. Loop yang hanya terbentuk lintas penyulang (titik temu/NO antar feeder) tidak dinilai salah, hanya KETERANGAN.",
+   "sebab": "Titik normally open antar penyulang tergambar tersambung.",
+   "langkah": [
+    "Cari titik pemutus NO di lapangan.",
+    "Putuskan sambungan di GIS pada titik itu (atau letakkan SWITCHING_MANUAL berstatus terbuka)."
+   ],
+   "kolom": "Geometri JTM, Switching"
+  },
+  {
+   "layer": "JTM",
+   "field": "M04_JTM_ARAH",
+   "kode": "M4",
+   "kategori": "Geometri",
+   "judul": "Arah digitasi JTM terbalik (hilir ke hulu)",
+   "kolom_db": "qc_m4_arah_digitasi_terbalik",
+   "arti": "Arah digitasi JTM terbalik (hilir ke hulu).",
+   "sebab": "Digambar dari ujung jaringan ke arah GI.",
+   "langkah": [
+    "Pilih ruas, Modify Features > Flip."
+   ],
+   "kolom": "Arah geometri JTM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M05_JTM_OVERLAP",
+   "kode": "M5",
+   "kategori": "Geometri",
+   "judul": "Segmen JTM bertindihan (must not overlap)",
+   "kolom_db": "qc_m5_segmen_bertindihan",
+   "arti": "Segmen JTM bertindihan sebagian dengan ruas PENYULANG SAMA. Bertindihan dengan penyulang lain (tiang/jalur bersama) tidak dinilai salah, hanya KETERANGAN.",
+   "sebab": "Digitasi ulang di atas ruas lama.",
+   "langkah": [
+    "Reshape/potong bagian yang bertindih, atau hapus ruas yang berlebih."
+   ],
+   "kolom": "Geometri JTM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M06_JTM_DUPLIKAT",
+   "kode": "M6",
+   "kategori": "Geometri",
+   "judul": "Garis JTM duplikat persis (geometri bertumpuk)",
+   "kolom_db": "qc_m6_garis_duplikat",
+   "arti": "Garis JTM duplikat persis dengan ruas PENYULANG SAMA, atau DESCRIPTION/ASSETNUM sama (salah salin). Kembaran milik penyulang lain dengan identitas berbeda hanya KETERANGAN.",
+   "sebab": "Impor/copy ganda.",
+   "langkah": [
+    "Hapus salah satu, sisakan yang atributnya lengkap."
+   ],
+   "kolom": "Geometri JTM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M07_JTM_PENDEK",
+   "kode": "M7",
+   "kategori": "Geometri",
+   "judul": "Segmen JTM sangat pendek (< 3 m)",
+   "kolom_db": "qc_m7_segmen_terlalu_pendek",
+   "arti": "Segmen JTM sangat pendek (< 3 m). EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Sisa split atau klik ganda.",
+   "langkah": [
+    "Merge dengan ruas sebelahnya atau hapus bila sampah, jaga konektivitas."
+   ],
+   "kolom": "Panjang geometri"
+  },
+  {
+   "layer": "JTM",
+   "field": "M08_JTM_DESC",
+   "kode": "M8",
+   "kategori": "Atribut",
+   "judul": "DESCRIPTION JTM kosong",
+   "kolom_db": "qc_m8_description_kosong",
+   "arti": "DESCRIPTION JTM kosong.",
+   "sebab": "Belum diisi.",
+   "langkah": [
+    "Isi DESCRIPTION sesuai penamaan aset JTM."
+   ],
+   "kolom": "DESCRIPTION"
+  },
+  {
+   "layer": "JTM",
+   "field": "M09_JTM_DESC_GANDA",
+   "kode": "M9",
+   "kategori": "Atribut",
+   "judul": "DESCRIPTION JTM dipakai beberapa segmen",
+   "kolom_db": "qc_m9_description_ganda",
+   "arti": "DESCRIPTION yang sama dipakai beberapa segmen JTM.",
+   "sebab": "Penamaan tidak unik / hasil copy.",
+   "langkah": [
+    "Buat DESCRIPTION unik per segmen sesuai aturan penomoran."
+   ],
+   "kolom": "DESCRIPTION"
+  },
+  {
+   "layer": "JTM",
+   "field": "M10_JTM_PANJANG",
+   "kode": "M10",
+   "kategori": "Atribut",
+   "judul": "PANJANG_HANTARAN kosong / tidak valid / selisih > 50% dgn GIS",
+   "kolom_db": "qc_m10_panjang_hantaran_tidak_valid",
+   "arti": "PANJANG_HANTARAN kosong, tidak valid, atau selisih > 50% dengan panjang GIS.",
+   "sebab": "Belum diisi atau tidak diperbarui setelah geometri diubah.",
+   "langkah": [
+    "Isi meter sesuai panjang geometri (Calculate Geometry) atau data BA."
+   ],
+   "kolom": "PANJANG_HANTARAN"
+  },
+  {
+   "layer": "JTM",
+   "field": "M11_JTM_KABEL",
+   "kode": "M11",
+   "kategori": "Atribut",
+   "judul": "Jenis kabel JTM tidak ada di library PLN",
+   "kolom_db": "qc_m11_jenis_kabel_tidak_standar",
+   "arti": "Jenis kabel JTM tidak ada di library PLN.",
+   "sebab": "Salah tulis/istilah lama.",
+   "langkah": [
+    "Isi JENIS_JTM sesuai daftar baku."
+   ],
+   "kolom": "JENIS_JTM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M12_JTM_PENAMPANG",
+   "kode": "M12",
+   "kategori": "Atribut",
+   "judul": "Ukuran penampang JTM tidak standar PLN",
+   "kolom_db": "qc_m12_penampang_tidak_standar",
+   "arti": "Ukuran penampang JTM tidak standar.",
+   "sebab": "Format kabel lengkap atau salah isi.",
+   "langkah": [
+    "Isi angka mm2 sesuai domain (35, 50, 70, 95, 120, 150, 240, ...)."
+   ],
+   "kolom": "UKURAN_PENGHANTAR_TM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M13_JTM_FASA",
+   "kode": "M13",
+   "kategori": "Atribut",
+   "judul": "Fasa JTM kosong / tidak standar",
+   "kolom_db": "qc_m13_fasa_tidak_standar",
+   "arti": "FASA JTM kosong atau tidak standar.",
+   "sebab": "Belum diisi.",
+   "langkah": [
+    "Isi 1 FASA / 2 FASA / 3 FASA."
+   ],
+   "kolom": "FASA"
+  },
+  {
+   "layer": "JTM",
+   "field": "M14_JTM_POSISI_FASA",
+   "kode": "M14",
+   "kategori": "Atribut",
+   "judul": "Posisi fasa JTM kosong / tidak standar",
+   "kolom_db": "qc_m14_posisi_fasa_tidak_standar",
+   "arti": "POSISI_FASA JTM kosong atau tidak standar.",
+   "sebab": "Belum diisi.",
+   "langkah": [
+    "Isi R / S / T / R-S / R-T / S-T / RST."
+   ],
+   "kolom": "POSISI_FASA"
+  },
+  {
+   "layer": "JTM",
+   "field": "M15_JTM_FASA_POSISI",
+   "kode": "M15",
+   "kategori": "Atribut",
+   "judul": "Fasa & posisi fasa JTM tidak konsisten",
+   "kolom_db": "qc_m15_fasa_posisi_tidak_konsisten",
+   "arti": "FASA dan POSISI_FASA tidak konsisten.",
+   "sebab": "Mis. 1 FASA dengan posisi RST.",
+   "langkah": [
+    "Samakan: 1 fasa -> R/S/T, 2 fasa -> R-S/R-T/S-T, 3 fasa -> RST."
+   ],
+   "kolom": "FASA, POSISI_FASA"
+  },
+  {
+   "layer": "JTM",
+   "field": "M16_JTM_HIRARKI_FASA",
+   "kode": "M16",
+   "kategori": "Atribut",
+   "judul": "Fasa hilir lebih besar dari hulu (mis. 3 fasa dari 1 fasa)",
+   "kolom_db": "qc_m16_hirarki_fasa_terbalik",
+   "arti": "Ruas hilir punya fasa lebih banyak dari hulu (mis. 3 fasa disuplai 1 fasa).",
+   "sebab": "Salah isi fasa di hulu atau hilir.",
+   "langkah": [
+    "Perbaiki fasa ruas yang salah sesuai lapangan."
+   ],
+   "kolom": "FASA, POSISI_FASA"
+  },
+  {
+   "layer": "JTM",
+   "field": "M17_JTM_HIRARKI_PENAMPANG",
+   "kode": "M17",
+   "kategori": "Atribut",
+   "judul": "Penampang hulu lebih kecil dari hilir (bottleneck)",
+   "kolom_db": "qc_m17_bottleneck_penampang",
+   "arti": "Penampang hulu lebih kecil dari hilir (bottleneck). EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "Salah isi penampang.",
+   "langkah": [
+    "Bandingkan penampang hulu & hilir, perbaiki yang salah."
+   ],
+   "kolom": "UKURAN_PENGHANTAR_TM"
+  },
+  {
+   "layer": "JTM",
+   "field": "M18_JTM_KHA",
+   "kode": "M18",
+   "kategori": "Atribut",
+   "judul": "Beban trafo hilir melebihi KHA kabel (KHA SINCAL per jenis kabel)",
+   "kolom_db": "qc_m18_overload_kha",
+   "arti": "Total kapasitas trafo hilir melebihi KHA kabel (potensi overload termal). KHA diambil dari library SINCAL PLNStandardLib v22.5 menurut JENIS kabel dan penampang (mis. AAAC 150 mm2 = 425 A, NA2XSY 3 core 150 mm2 = 307 A); bila jenis kabel tidak dikenali dipakai KHA AAAC. EXCEPTION: tetap ditandai KETERANGAN di peta & laporan, tetapi tidak dinilai (tidak memengaruhi skor).",
+   "sebab": "JENIS_JTM, penampang, atau KAPASITAS_TRAFO salah isi; atau memang beban berlebih.",
+   "langkah": [
+    "Pastikan JENIS_JTM terisi sesuai library (M11) karena KHA kabel tanah/MVTIC jauh lebih kecil dari AAAC.",
+    "Verifikasi UKURAN_PENGHANTAR_TM ruas dan KAPASITAS_TRAFO hilir.",
+    "Keterangan temuan menyebut beban hilir (kVA), KHA (A & kVA) dan persen pembebanan.",
+    "Bila data benar, catat sebagai temuan teknis untuk uprating kabel / manuver beban."
+   ],
+   "kolom": "JENIS_JTM, UKURAN_PENGHANTAR_TM, KAPASITAS_TRAFO"
+  }
+ ]
+}

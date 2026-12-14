@@ -1,37 +1,576 @@
 <!doctype html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <title>Audit Mandiri UP3</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.mjs"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electricity Connectivity</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="theme-color" content="#0A6FA8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css?v=47zona">
 </head>
 <body>
-<main>
-  <header><p>PLN GIS · Electricity Connectivity</p><h1>Audit mandiri UP3</h1></header>
-  <p id="status" role="status"></p>
-  <form id="login">
-    <label>Username <input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></label>
-    <label>Kata sandi <input name="password" type="password" autocomplete="current-password" required></label>
-    <button type="submit">Masuk</button>
-  </form>
-  <section id="dashboard" hidden>
-    <div class="actions">
-      <a class="button" href="ec-audit-up3:">Buka aplikasi audit lokal</a>
-      <button id="refresh">Muat ulang hasil</button>
-      <button id="logout">Keluar</button>
+<header class="top">
+  <div class="brand">
+    <span class="logo-box">
+      <img class="logo" src="img/logo_pln.png" alt="Logo PLN"
+           onerror="if(!this.dataset.c){this.dataset.c=1;this.src='img/logo_pln.svg'}else{this.hidden=true;this.nextElementSibling.removeAttribute('hidden')}">
+      <svg class="logo-cadangan" hidden viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#F5C400"/><path d="M22.5 6 11 22.5h7.5L16 34l13-17.5h-7.8L22.5 6Z" fill="#0B3954"/></svg>
+    </span>
+    <span class="brand-teks">
+      <span class="brand-org">PLN UID Jawa Tengah</span>
+      <span class="brand-title">Electricity Connectivity</span>
+    </span>
+  </div>
+  <nav class="tabs" aria-label="Tampilan">
+    <button type="button" data-view="dashboard" aria-current="page">Dashboard</button>
+    <button type="button" data-view="peta">Peta temuan</button>
+    <button type="button" data-view="audit" id="tab-audit" hidden>Jalankan audit <span id="tab-badge" class="badge" hidden>berjalan</span></button>
+  </nav>
+  <div class="akun" id="akun" hidden>
+    <button type="button" class="akun-btn" id="btn-masuk" title="Masuk sebagai tim verifikator untuk menjalankan audit">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <span>Verifikator</span>
+    </button>
+    <div class="akun-info" id="akun-info" hidden>
+      <span class="akun-nama" id="akun-nama"></span>
+      <button type="button" class="akun-keluar" id="btn-keluar">Keluar</button>
     </div>
-    <p>Untuk audit baru, buka <strong>Jalankan Audit UP3</strong> di PC unit. Pilih GDB atau GeoPackage lokal, lalu sinkronkan rekap setelah audit.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>UP3</th><th>JTM</th><th>JTR</th><th>SR &amp; APP</th><th>Overall</th></tr></thead>
-        <tbody id="rows"></tbody>
+  </div>
+</header>
+
+<div id="pesan" class="pesan" hidden></div>
+
+<!-- ======================= DASHBOARD ======================= -->
+<main id="view-dashboard" class="view">
+  <div class="scope-bar">
+    <div class="scope-judul">
+      <h1 id="scope-title">Electricity Connectivity</h1>
+      <p class="scope-meta" id="run-info">Memuat data…</p>
+      <a class="sheets-link" id="sheets-link" href="#" target="_blank" rel="noopener" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2" width="13" height="16" rx="2.2" fill="#1E8E4E"/><path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h7M10 7.5v6" stroke="#fff" stroke-width="1.3"/></svg>
+        <span>Buka Google Sheets</span><small id="sheets-waktu"></small>
+      </a>
+    </div>
+    <div class="hero-kpi" aria-label="Ringkasan UID">
+      <div class="hk"><span class="hk-k">Overall UID</span><b id="hk-overall">—</b><span class="hk-s" id="hk-overall-s"></span></div>
+      <div class="hk"><span class="hk-k">UP3 diaudit</span><b id="hk-up3">—</b><span class="hk-s" id="hk-up3-s"></span></div>
+      <div class="hk"><span class="hk-k">Aset bermasalah</span><b id="hk-bad">—</b><span class="hk-s" id="hk-bad-s"></span></div>
+    </div>
+    <span class="hero-arus" aria-hidden="true"></span>
+    <span class="hero-ket">Ilustrasi jaringan · batas wilayah: Peta Dasar BAKOSURTANAL</span>
+  </div>
+
+  <section class="card" id="ringkasan-up3">
+    <div class="row-between">
+      <div>
+        <h2>Konektivitas per UP3</h2>
+        <p class="note" id="rk-banding" style="margin:2px 0 0;font-weight:500;color:var(--ink)"></p>
+        <p class="rk-progres" id="rk-progres" hidden></p>
+        <p class="note" id="rk-note">Persentase aset yang lolos semua pengecekan, audit terakhir tiap UP3. Overall = rata-rata JTM %, JTR %, dan SR-APP %.</p>
+      </div>
+      <div class="ctl">
+        <div class="rk-mode" role="group" aria-label="Tampilan tabel">
+          <button type="button" data-m="kumulatif" title="Kondisi per akhir minggu: audit terakhir tiap UP3 s.d. minggu itu (seperti sebelumnya)">Kondisi terakhir</button>
+          <button type="button" data-m="mingguan" title="Hanya audit yang dijalankan di minggu terpilih; UP3 yang belum dijalankan minggu itu kosong">Progres per minggu</button>
+        </div>
+        <label>Periode <select id="rk-minggu" aria-label="Pilih minggu"></select></label>
+        <div class="rk-unduh" role="group" aria-label="Unduh tabel konektivitas per UP3">
+          <span class="rk-unduh-k">Unduh</span>
+          <button type="button" id="rk-png" title="Gambar PNG resolusi tinggi (3840 px), siap dibagikan ke WhatsApp atau ditempel di slide">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.2" cy="8" r="1.6" fill="currentColor"/><path d="M3.5 15l4.2-4.3 3 3 2.3-2.2 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Gambar HD</button>
+          <button type="button" id="rk-xlsx" title="Excel berformat: warna skor, tren, total UID, siap cetak A4 landscape">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 7.5h14M3 12.5h14M8.5 7.5v10" stroke="currentColor" stroke-width="1.4"/></svg>Excel</button>
+          <button type="button" id="rk-unduh" title="Data mentah CSV">CSV</button>
+        </div>
+        <span class="rk-unduh-st" id="rk-unduh-st" role="status"></span>
+      </div>
+    </div>
+    <div class="tablebox wide">
+      <table class="tbl rk" id="rk-tabel">
+        <thead>
+          <tr class="grp">
+            <th colspan="2"></th>
+            <th colspan="3" class="g-tm">TM</th>
+            <th colspan="7" class="g-tr">TR</th>
+            <th colspan="2" class="g-ov">Overall</th>
+          </tr>
+          <tr>
+            <th>Kode</th><th>UP3</th>
+            <th class="r">JTM (kms)</th><th class="r">JTM %</th><th class="r">Tren</th>
+            <th class="r">JTR (kms)</th><th class="r">JTR %</th><th class="r">Tren</th>
+            <th class="r">APP (buah)</th><th class="r">SR (kms)</th><th class="r">SR-APP %</th><th class="r">Tren</th>
+            <th class="r">%</th><th class="r">Tren</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
       </table>
     </div>
-    <p class="hint">Tanggal audit ditampilkan per kelompok. Overall dihitung dari kelompok yang tersedia.</p>
-    <section id="detail" hidden><h2 id="detail-title"></h2><div id="detail-body"></div></section>
+  </section>
+
+  <section class="card" id="klasemen-up3">
+    <div class="row-between">
+      <div>
+        <h2>Klasemen Overall UP3</h2>
+        <p class="note" id="kl-note"></p>
+        <p class="kl-peringatan" id="kl-peringatan" hidden></p>
+      </div>
+      <div class="ctl">
+        <div class="rk-unduh" role="group" aria-label="Unduh klasemen overall UP3">
+          <span class="rk-unduh-k">Unduh</span>
+          <button type="button" id="kl-png" title="Gambar PNG resolusi tinggi (3840 px), siap dibagikan ke WhatsApp atau ditempel di slide">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.2" cy="8" r="1.6" fill="currentColor"/><path d="M3.5 15l4.2-4.3 3 3 2.3-2.2 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>Gambar HD</button>
+          <button type="button" id="kl-xlsx" title="Excel berformat: warna skor, Zona Akselerasi, siap cetak A4 landscape">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 7.5h14M3 12.5h14M8.5 7.5v10" stroke="currentColor" stroke-width="1.4"/></svg>Excel</button>
+          <button type="button" id="kl-csv" title="Data mentah CSV">CSV</button>
+        </div>
+        <span class="rk-unduh-st" id="kl-unduh-st" role="status"></span>
+      </div>
+    </div>
+    <p class="kl-zona" id="kl-zona" hidden></p>
+    <div class="tablebox wide">
+      <table class="tbl rk kl" id="kl-tabel">
+        <thead>
+          <tr>
+            <th class="r">#</th><th class="r">Gerak</th><th>UP3</th><th>Overall</th>
+            <th class="r">JTM %</th><th class="r">JTR %</th><th class="r">SR-APP %</th><th class="r">Tren</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rincian-bar" id="rincian-bar" aria-labelledby="rb-title">
+    <div class="rb-judul">
+      <span class="rb-k">Rincian</span>
+      <h2 id="rb-title">UID Jawa Tengah</h2>
+      <p class="rb-ket">Tip: klik baris UP3 di tabel atau grafik untuk langsung membuka rinciannya.</p>
+    </div>
+    <div class="rb-ctl">
+      <label class="rb-field"><span class="rb-lbl">UP3</span><select id="sel-up3" aria-label="Pilih UP3 untuk rincian"></select></label>
+      <div class="rb-field"><span class="rb-lbl">Layer</span><div class="seg" id="seg-layer" role="group" aria-label="Pilih layer"></div></div>
+      <button type="button" id="btn-clear-up3" class="rb-chip" title="Kembali ke rincian semua UP3" hidden>Semua UP3 ×</button>
+    </div>
+  </section>
+
+  <section class="card lap-panel" id="lap-panel" aria-labelledby="lap-judul" hidden>
+    <div class="lap-ikon" aria-hidden="true">
+      <svg viewBox="0 0 48 48"><rect x="9" y="5" width="30" height="38" rx="4" fill="#E8F1F8" stroke="#0B3954" stroke-width="2"/><path d="M15 34V27M21 34V21M27 34V24M33 34V16" stroke="#0A86B8" stroke-width="3.2" stroke-linecap="round"/><path d="M15 12h14" stroke="#0B3954" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </div>
+    <div class="lap-isi">
+      <h2 id="lap-judul">Laporan Hasil Audit</h2>
+      <p class="note">Excel siap cetak: skor tiap layer, kesimpulan, persentase lolos setiap rule JTM, JTR, SR &amp; APP, dan 5 penyulang dengan skor terendah.</p>
+      <div class="lap-ctl">
+        <label>UP3 <select id="lap-up3" aria-label="UP3 laporan"></select></label>
+        <label>Audit <select id="lap-tgl" aria-label="Tanggal audit"></select></label>
+      </div>
+      <div class="lap-skor" id="lap-skor" aria-live="polite"></div>
+    </div>
+    <div class="lap-aksi">
+      <button type="button" class="btn-primary lap-btn" id="lap-unduh">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Unduh laporan</button>
+      <span class="lap-st note" id="lap-st"></span>
+    </div>
+  </section>
+
+  <section class="tiles">
+    <div class="card tile"><span class="ik-tile" style="--c:#0A86B8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M7 16V9m5 7V5m5 11v-4"/></svg></span><div class="lbl"><span class="lb-skor">Skor JTR</span> · audit terakhir</div><div class="big" id="k-skor">—</div><div class="sub"><span id="k-delta">—</span> <span id="k-delta-ket">dari audit sebelumnya</span></div></div>
+    <div class="card tile"><span class="ik-tile" style="--c:#B42318"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5M12 17.5v.01"/></svg></span><div class="lbl lb-bad">Ruas bermasalah</div><div class="big" id="k-bermasalah">—</div><div class="sub">dari <span id="k-ruas">—</span> <span class="lb-unit">ruas JTR</span></div></div>
+    <div class="card tile"><span class="ik-tile" style="--c:#D97706"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg></span><div class="lbl">Penyulang skor &lt; <span class="ambang">80</span></div><div class="big" id="k-kritis">—</div><div class="sub">dari <span id="k-pen">—</span> penyulang</div></div>
+    <div class="card tile"><span class="ik-tile" style="--c:#B58A00"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span><div class="lbl">Masalah terbanyak</div><div class="big txt" id="k-rule">—</div><div class="sub" id="k-rule-sub">—</div></div>
+  </section>
+  <p class="note def" id="def-note">Skor = persentase ruas JTR yang lolos semua pengecekan. Satu ruas bisa punya lebih dari satu masalah. Tiap UP3 memakai hasil audit terakhirnya.</p>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Skor per UP3</h2>
+      <p class="note">Audit terakhir tiap UP3, terendah di atas. Klik untuk melihat detail UP3.</p>
+      <div id="rank-up3" class="rank"></div>
+    </div>
+    <div class="card">
+      <h2>Tren skor</h2>
+      <p class="note" id="tren-note">Skor per audit.</p>
+      <div id="tren" class="chart"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2><span class="lb-bad">Ruas bermasalah</span> per jenis masalah</h2>
+      <p class="note">Audit terakhir.</p>
+      <div id="legend-kat" class="legend"></div>
+      <div id="bar-rule" class="rules"></div>
+    </div>
+    <div class="card">
+      <div class="row-between">
+        <h2>Penyulang per UP3</h2>
+        <div class="pen-ctl">
+          <select id="pen-up3" aria-label="Pilih UP3"></select>
+          <input id="cari-pen" type="search" placeholder="Cari penyulang / ULP" aria-label="Cari penyulang">
+        </div>
+      </div>
+      <p class="note" id="tbl-note">Audit terakhir.</p>
+      <div class="tablebox">
+        <table id="tbl-pen" class="tbl">
+          <thead><tr>
+            <th><button type="button" data-k="penyulang">Penyulang</button></th>
+            <th><button type="button" data-k="skor">Skor</button></th>
+            <th class="r"><button type="button" data-k="delta">Perubahan</button></th>
+            <th class="r"><button type="button" data-k="aset_bermasalah">Bermasalah</button></th>
+            <th class="r hn"><button type="button" data-k="jml_aset" class="lb-kol">Ruas</button></th>
+            <th class="hn"><button type="button" data-k="rule_utama">Masalah utama</button></th>
+            <th><span class="sr">Aksi</span></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 </main>
-</body></html>
+
+<!-- ======================= PETA ======================= -->
+<main id="view-peta" class="view peta" hidden>
+  <aside class="side">
+    <div class="side-kepala">
+      <span class="sk-k">Peta temuan</span>
+      <h2>Lokasi temuan audit</h2>
+      <p>Pilih layer, UP3, dan penyulang. Klik titik atau garis di peta untuk melihat rinciannya.</p>
+    </div>
+    <div class="two">
+      <div class="seg" id="seg-layer-peta" role="group" aria-label="Pilih layer" style="grid-column:1 / -1"></div>
+      <label>UP3 <select id="map-up3"></select></label>
+      <label>Penyulang <select id="map-pen"><option value="">Semua</option></select></label>
+    </div>
+    <div class="count-box">
+      <div><span class="lbl">Temuan tampil</span><span class="big mono" id="m-tampil">—</span></div>
+      <span class="sub" id="m-total">—</span>
+    </div>
+    <div class="unduh-box" aria-label="Unduh laporan temuan">
+      <div class="unduh-kepala">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="unduh-ket" id="unduh-ket">Unduh laporan</span>
+      </div>
+      <select id="unduh-cakupan" class="unduh-cakupan" aria-label="Cakupan laporan">
+        <option value="semua">Semua layer UP3 ini (JTM · JTR · SR · APP)</option>
+        <option value="tampil">Layer &amp; filter yang tampil</option>
+      </select>
+      <div class="unduh-btn">
+        <button type="button" class="btn-unduh" id="btn-xlsx" title="Excel: data temuan lengkap per layer, rekap per penyulang, kamus rule">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h8l4 4v12H4z" fill="#1D6F42"/><path d="M12 2v4h4" fill="#93C5A4"/><path d="M7 9l2.2 3L7 15h1.6l1.4-2 1.4 2H13l-2.2-3L13 9h-1.6L10 11l-1.4-2z" fill="#fff"/></svg>
+          <b>Excel</b><small>Tabel temuan</small></button>
+        <button type="button" class="btn-unduh" id="btn-pdf" title="PDF: ringkasan skor &amp; pedoman perbaikan (manual)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h8l4 4v12H4z" fill="#C62828"/><path d="M12 2v4h4" fill="#F2A3A3"/><text x="10" y="15" font-size="5.2" text-anchor="middle" fill="#fff" font-family="Arial" font-weight="700">PDF</text></svg>
+          <b>PDF</b><small>Ringkasan</small></button>
+        <button type="button" class="btn-unduh" id="btn-gdb" title="GDB: titik &amp; garis bermasalah seluruh layer UP3 ini, dengan kode rule dan keterangan kesalahan (buka di ArcGIS / QGIS)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5" rx="6" ry="2.5" fill="#2563EB"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5c0 1.4-2.7 2.5-6 2.5S4 6.4 4 5z" fill="#1E40AF"/><path d="M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5" fill="none" stroke="#93C5FD" stroke-width="1"/></svg>
+          <b>GDB</b><small>Titik &amp; garis</small></button>
+      </div>
+      <div class="unduh-pemisah"><span>Semua UP3</span></div>
+      <button type="button" class="btn-unduh-semua" id="btn-gdb-semua" title="Satu zip berisi GDB temuan setiap UP3 (satu folder .gdb per UP3) - audit terakhir tiap UP3">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="7" cy="5" rx="4.5" ry="2" fill="#2563EB"/><path d="M2.5 5v8c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V5c0 1.1-2 2-4.5 2S2.5 6.1 2.5 5z" fill="#1E40AF"/><ellipse cx="13" cy="8" rx="4.5" ry="2" fill="#60A5FA"/><path d="M8.5 8v7c0 1.1 2 2 4.5 2s4.5-.9 4.5-2V8c0 1.1-2 2-4.5 2S8.5 9.1 8.5 8z" fill="#2563EB"/></svg>
+        <span><b>GDB semua UP3</b><small>1 file zip · satu GDB per UP3</small></span>
+        <svg class="panah" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v9m0 0-3.5-3.5M10 13l3.5-3.5M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <small class="unduh-st" id="unduh-st" aria-live="polite"></small>
+    </div>
+    <details class="param-cek" id="param-cek">
+      <summary><span>Parameter pengecekan</span><small id="param-ring">—</small></summary>
+      <div id="param-isi" class="param-isi"></div>
+    </details>
+    <section>
+      <h3>Jenis masalah</h3>
+      <div id="filter-rule" class="checks"></div>
+    </section>
+    <section class="list-sec">
+      <h3>Daftar temuan</h3>
+      <div id="list-temuan" class="list"></div>
+      <p class="note" id="list-note"></p>
+    </section>
+  </aside>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div id="map-legend" class="map-legend"></div>
+    <div id="contents" class="contents" aria-label="Contents peta"></div>
+  </div>
+</main>
+
+<!-- ======================= JALANKAN AUDIT ======================= -->
+<main id="view-audit" class="view" hidden>
+  <div id="audit-tanpa-server" class="pesan info" hidden>
+    Fitur ini butuh server audit. Tutup halaman ini, lalu jalankan <b>jalankan_web.bat</b> di folder utama
+    (bukan di folder web). Server itu memakai Python ArcGIS Pro supaya audit bisa berjalan.
+  </div>
+  <div id="audit-tanpa-arcpy" class="pesan" hidden>
+    Server berjalan tanpa arcpy, jadi audit tidak bisa dijalankan. Pastikan jalankan_web.bat memakai Python ArcGIS Pro (propy.bat).
+  </div>
+
+  <section class="audit-hero" aria-label="Ringkasan audit">
+    <div class="ah-teks">
+      <span class="ah-eyebrow">Pusat kendali audit</span>
+      <h1>Audit jaringan distribusi</h1>
+      <p>Data diambil langsung dari server PostgreSQL per UP3; tentukan layer, lalu jalankan. Hasil langsung masuk dashboard &amp; peta temuan.</p>
+    </div>
+    <div class="ah-stat">
+      <div class="ah-chip" id="ah-server"><span class="ah-led"></span><span class="ah-k">Mesin</span><b>—</b></div>
+      <div class="ah-chip" id="ah-up3"><span class="ah-led"></span><span class="ah-k">UP3 dipilih</span><b>—</b></div>
+      <div class="ah-chip" id="ah-layer"><span class="ah-led"></span><span class="ah-k">Layer</span><b>—</b></div>
+      <div class="ah-chip" id="ah-status"><span class="ah-led"></span><span class="ah-k">Status</span><b>Siap</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row-between">
+      <div>
+        <h2><span class="lang">01</span> Sumber data per UP3</h2>
+        <p class="note">Semua data dari server PostgreSQL: satu skema per UP3 (mis. Klaten_5219). Tabel JTR, Trafo, Gardu, SR, APP, JTM, MVCABLE, dan Switching dipilih otomatis; periksa lalu ubah lewat dropdown bila perlu.</p>
+      </div>
+      <div class="ctl">
+        <button type="button" class="btn-ghost" id="btn-cek">Cek sumber data</button>
+        <button type="button" class="btn-ghost" id="btn-simpan">Simpan</button>
+      </div>
+    </div>
+    <div class="pg-panel" id="pg-panel" hidden>
+      <div class="pg-baris">
+        <span class="pg-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span>
+        <label>Koneksi <select id="pg-sde" aria-label="Koneksi database PostgreSQL"></select></label>
+        <button type="button" class="btn-ghost" id="btn-pg">Hubungkan ulang</button>
+        <button type="button" class="btn-ghost" id="btn-pg-baru" aria-expanded="false" aria-controls="pg-form">Koneksi database…</button>
+        <button type="button" class="btn-ghost btn-pg-hapus" id="btn-pg-hapus" title="Putuskan koneksi & hapus sandi yang tersimpan di PC ini">Lupakan sandi</button>
+        <span class="note pg-status" id="pg-status"></span>
+      </div>
+      <form class="pg-form" id="pg-form" hidden autocomplete="off">
+        <div class="pg-form-kepala"><b>Koneksi database PostgreSQL</b><span class="note">Isi sama seperti di QGIS / DBeaver. Data dibaca langsung dari sini; hasil audit hanya ditulis ke kolom qc_* dan tabel qc_temuan.</span></div>
+        <div class="pg-grid">
+          <label class="pg-host">Host<input type="text" id="pgf-host" placeholder="localhost / 10.1.2.3" required spellcheck="false"></label>
+          <label class="pg-port">Port<input type="number" id="pgf-port" value="5432" min="1" max="65535" required></label>
+          <label class="pg-db">Database<input type="text" id="pgf-db" placeholder="verifikasi" required spellcheck="false"></label>
+          <label class="pg-nama" hidden>Nama koneksi<input type="text" id="pgf-nama" spellcheck="false" maxlength="60"></label>
+          <label>Username<input type="text" id="pgf-user" placeholder="postgres" required spellcheck="false" autocomplete="off"></label>
+          <label>Password<input type="password" id="pgf-pass" required autocomplete="new-password"></label>
+        </div>
+        <p class="note pg-aman">Sandi tidak disimpan di config maupun log. Sandi disimpan <b>terenkripsi</b> (Windows DPAPI, hanya bisa dibuka akun Windows ini di PC ini) di <b>koneksi\pg_sandi.dat</b>, supaya web bisa langsung tersambung saat dibuka lagi. Tombol <b>Lupakan sandi</b> menghapusnya.</p>
+        <div class="pg-aksi">
+          <label class="pg-timpa" hidden><input type="checkbox" id="pgf-timpa"></label>
+          <span class="pg-form-st note" id="pgf-st" role="status"></span>
+          <button type="button" class="btn-ghost" id="pgf-batal">Batal</button>
+          <button type="button" class="btn-ghost" id="pgf-tes">Tes koneksi</button>
+          <button type="submit" class="btn-primary" id="pgf-simpan">Simpan &amp; pakai</button>
+        </div>
+      </form>
+      <div class="pg-skema" id="pg-skema"></div>
+      <div class="pg-masalah" id="pg-masalah"></div>
+      <p class="note" style="margin:6px 0 0">UP3 diisi otomatis dari skema yang namanya memuat kode UP3 (mis. <b>Klaten_5219</b> → UP3 5219), tabel MAS8_* dipilih otomatis. Hasil audit ditulis ke database (hanya kolom qc_* dan tabel qc_temuan/qc_rule) bila opsi tulis ke database dinyalakan. Nama tabel per UP3 disimpan di web ini.</p>
+    </div>
+    <details class="bawaan-box">
+      <summary>Nama feature class bawaan (dipakai bila kolom FC kosong)</summary>
+      <div class="bawaan">
+        <label>JTR <input id="fc-jtr" class="in-s"></label>
+        <label>Trafo <input id="fc-trafo" class="in-s"></label>
+        <label>Gardu <input id="fc-gardu" class="in-s"></label>
+        <label>SR <input id="fc-sr" class="in-s"></label>
+        <label>APP <input id="fc-app" class="in-s"></label>
+        <label>JTM <input id="fc-jtm" class="in-s"></label>
+        <label>MVCABLE <input id="fc-mvcable" class="in-s"></label>
+      </div>
+    </details>
+    <div class="tablebox wide">
+      <table class="tbl tbl-src" id="tbl-src">
+        <thead><tr>
+          <th><input type="checkbox" id="pilih-semua" aria-label="Pilih semua UP3"></th>
+          <th>UP3</th><th>Kode</th><th>Sumber (GDB / database)</th>
+          <th>FC JTR</th><th>FC Trafo</th><th>FC Gardu</th><th>FC SR</th><th>FC STLTM <span class="note" style="font-weight:400">(opsional, ikut audit SR)</span></th><th>FC APP</th><th>FC JTM</th><th>FC MVCABLE <span class="note" style="font-weight:400">(opsional)</span></th><th>FC Switching <span class="note" style="font-weight:400">(opsional)</span></th>
+          <th>Cek</th><th>Audit terakhir</th><th><span class="sr">Hapus</span></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" id="src-note"></p>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2><span class="lang">02</span> Opsi audit</h2>
+      <div class="opsi">
+        <label>Ketelitian sentuhan
+          <select id="o-mode">
+            <option value="INTERSECT">INTERSECT – ikut XY Tolerance GDB</option>
+            <option value="MUTLAK 0">MUTLAK 0 – jarak harus benar-benar 0</option>
+          </select>
+        </label>
+        <label>Radius cek sambungan ujung JTR (m)
+          <input id="o-radius" type="number" step="0.1" min="0.1">
+        </label>
+        <label>Tanggal audit
+          <input id="o-tanggal" type="date">
+        </label>
+        <fieldset class="lapisan lap-kartu">
+          <legend>Layer yang diaudit</legend>
+          <label class="lap"><input id="o-lap-jtm" type="checkbox"><span class="lap-ik">TM</span><span class="lap-t"><b>JTM</b><small>MV Cable &amp; Trafo</small></span></label>
+          <label class="lap"><input id="o-lap-jtr" type="checkbox" checked><span class="lap-ik">TR</span><span class="lap-t"><b>JTR</b><small>Trafo &amp; Gardu</small></span></label>
+          <label class="lap"><input id="o-lap-appsr" type="checkbox"><span class="lap-ik">SR</span><span class="lap-t"><b>SR &amp; APP</b><small>Pelanggan</small></span></label>
+        </fieldset>
+        <label class="cb sakelar"><input id="o-flow" type="checkbox" role="switch"><span>Cek arah digitasi &amp; jalur hulu JTR</span></label>
+        <label class="cb sakelar"><input id="o-tulis" type="checkbox" role="switch"><span>Tulis hasil pengecekan ke database (kolom <code>qc_*</code> &amp; tabel <code>qc_temuan</code>)</span></label>
+      </div>
+      <div class="ctl" style="margin-top:14px">
+        <button type="button" class="btn-primary btn-jalan" id="btn-jalan">Jalankan audit</button>
+        <button type="button" class="btn-ghost" id="btn-stop" hidden>Hentikan</button>
+      </div>
+      <p class="note" id="jalan-note"></p>
+      <div class="hapus-box" id="hapus-box" hidden>
+        <div class="hapus-kepala">
+          <b>Hapus hasil audit per aset</b>
+          <small>Pilih UP3, layer, dan tanggal audit, lalu periksa dulu rinciannya. Data dicadangkan sebelum dihapus dan bisa dikembalikan.</small>
+        </div>
+        <div class="hapus-pilih">
+          <label>UP3 <select id="hps-up3"></select></label>
+          <label>Layer <select id="hps-layer"></select></label>
+          <label>Tanggal audit <select id="hps-tgl"></select></label>
+          <button type="button" class="btn-ghost" id="btn-hps-cek">Periksa dulu</button>
+        </div>
+        <div class="hapus-rincian" id="hps-rincian" hidden></div>
+      </div>
+      <div class="reset-box" id="reset-box" hidden>
+        <div class="reset-teks">
+          <b>Reset minggu terakhir</b>
+          <small id="reset-ket">—</small>
+        </div>
+        <div class="ctl">
+          <button type="button" class="btn-ghost btn-bahaya" id="btn-reset">Reset</button>
+          <button type="button" class="btn-ghost" id="btn-pulih" hidden>Batalkan reset terakhir</button>
+        </div>
+      </div>
+      <div class="deploy-box" id="deploy-box" hidden>
+        <div class="reset-teks">
+          <b>Deploy ke server</b>
+          <small>Salin kode web ini (rule, tampilan, mesin) ke web di server. Data audit, sandi database, akun, dan pengaturan server tidak disentuh. File lama di server dicadangkan dulu dan bisa dibatalkan. Server memuat ulang sendiri setelah audit yang berjalan selesai.</small>
+        </div>
+        <div class="deploy-alamat">
+          <label>Folder web di server <input type="text" id="dep-tujuan" placeholder="\\NAMA-SERVER\ElectricityConnectivity\AUDIT_WEB_PG" spellcheck="false"></label>
+          <button type="button" class="btn-ghost" id="btn-dep-simpan">Simpan &amp; periksa</button>
+        </div>
+        <p class="note" id="dep-ket">—</p>
+        <details id="dep-rinci" hidden><summary>Lihat file yang akan dikirim</summary><ul id="dep-daftar"></ul></details>
+        <div class="ctl">
+          <button type="button" class="btn-ghost" id="btn-deploy" disabled>Deploy sekarang</button>
+          <button type="button" class="btn-ghost btn-bahaya" id="btn-dep-rollback" hidden>Batalkan deploy terakhir</button>
+        </div>
+      </div>
+    </div>
+    <div class="card konsol">
+      <div class="konsol-head">
+        <span class="titik"></span><span class="titik"></span><span class="titik"></span>
+        <h2><span class="lang">03</span> Progres</h2>
+        <span class="konsol-st" id="konsol-st">SIAGA</span>
+      </div>
+      <div class="pbar" id="pbar" hidden>
+        <div class="pbar-atas">
+          <b class="pbar-persen" id="pbar-persen">0%</b>
+          <span class="pbar-tahap" id="pbar-tahap"></span>
+          <span class="pbar-sisa" id="pbar-sisa"></span>
+        </div>
+        <div class="pbar-trek" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pbar-trek"><div class="pbar-isi" id="pbar-isi"></div></div>
+      </div>
+      <div id="prog-up3" class="prog"></div>
+      <div class="log-wrap"><pre id="log" class="log" aria-live="polite"></pre></div>
+    </div>
+  </section>
+
+  <section class="card riwayat" aria-labelledby="riw-judul">
+    <div class="row-between">
+      <div>
+        <h2 id="riw-judul"><span class="lang">04</span> Riwayat audit per UP3</h2>
+        <p class="note">Setiap pengecekan tercatat: kapan, layer apa, berhasil atau gagal, dan di tahap mana gagalnya. Klik baris untuk melihat log UP3 tersebut.</p>
+      </div>
+      <div class="ctl">
+        <select id="riw-up3" aria-label="Filter UP3"><option value="">Semua UP3</option></select>
+        <select id="riw-status" aria-label="Filter status">
+          <option value="">Semua status</option>
+          <option value="selesai">Berhasil</option>
+          <option value="gagal">Gagal</option>
+          <option value="masalah">Gagal / terputus / dibatalkan</option>
+        </select>
+        <button type="button" class="btn-ghost" id="riw-muat">Muat ulang</button>
+      </div>
+    </div>
+    <div class="riw-terakhir" id="riw-terakhir" aria-label="Status terakhir per UP3"></div>
+    <div class="tbl-wrap riw-wrap">
+      <table class="tbl riw-tbl" id="riw-tbl">
+        <thead><tr><th>Waktu</th><th>UP3</th><th>Layer</th><th>Status</th><th class="r">Durasi</th><th>Hasil / penyebab gagal</th><th>Oleh</th></tr></thead>
+        <tbody><tr><td colspan="7" class="kosong">Memuat riwayat…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<main id="view-banding" class="view" hidden>
+  <section class="card">
+    <div class="row-between">
+      <div>
+        <h2 style="margin:0">Perbandingan mesin ArcGIS vs mesin PostGIS</h2>
+        <p class="note" style="margin:4px 0 0">Hasil audit web lama (mesin ArcGIS, <span id="bd-asal">folder AUDIT_WEB</span>) dibandingkan dengan web ini (mesin PostGIS) per aset per rule. Aset dicocokkan lewat ID baris di server. Web lama hanya dibaca, tidak diubah.</p>
+      </div>
+      <button type="button" class="btn" id="bd-impor" title="Salin hasil audit web lama ke dashboard web ini. Hasil audit mesin PostGIS tidak ditimpa.">Salin hasil web lama</button>
+    </div>
+    <p class="note" id="bd-impor-st" hidden></p>
+    <div class="bd-ctl">
+      <label>UP3 <select id="bd-up3"></select></label>
+      <label>Layer <select id="bd-layer"><option>JTM</option><option selected>JTR</option><option>SR</option><option>APP</option></select></label>
+      <button type="button" class="btn-primary" id="bd-cek">Bandingkan</button>
+      <span class="note" id="bd-st"></span>
+    </div>
+    <div id="bd-hasil"></div>
+  </section>
+  <section class="card">
+    <h3 style="margin:0 0 4px">Ringkasan semua UP3 yang sudah diaudit mesin PostGIS</h3>
+    <p class="note" style="margin:0 0 10px">Uji yang adil: jalankan kedua mesin untuk UP3 yang sama di hari yang sama, tanpa ada edit data di sela-selanya.</p>
+    <div id="bd-ringkas"><p class="note">Memuat…</p></div>
+  </section>
+</main>
+
+
+<dialog id="dlg-folder" class="dlg" aria-labelledby="dlg-judul">
+  <div class="dlg-head">
+    <h2 id="dlg-judul">Pilih GDB</h2>
+    <button type="button" class="dlg-x" id="dlg-tutup" aria-label="Tutup">×</button>
+  </div>
+  <p class="note" id="dlg-ket"></p>
+  <div class="dlg-nav">
+    <button type="button" class="btn-ghost" id="dlg-drive">Drive</button>
+    <button type="button" class="btn-ghost" id="dlg-naik">↑ Naik</button>
+    <code id="dlg-path" class="dlg-path"></code>
+  </div>
+  <div id="dlg-list" class="dlg-list"></div>
+  <div id="dlg-hasil" class="dlg-hasil" hidden></div>
+  <div class="dlg-foot">
+    <span class="note" id="dlg-status"></span>
+    <button type="button" class="btn-ghost" id="dlg-batal">Batal</button>
+    <button type="button" class="btn-primary" id="dlg-ok" hidden>Cari GDB di folder ini</button>
+  </div>
+</dialog>
+
+<footer class="kaki">
+  <div class="kaki-isi">
+    <span class="kaki-app"><b>Electricity Connectivity</b> · Kualitas data GIS jaringan distribusi UID Jawa Tengah</span>
+    <span class="kaki-dev">Pengembang: <b>Wildan Akbar Alfiansyah</b> · <b>Rega Syahrul</b> · <b>Dhimas Pangestu</b> · GIS Analyst · 2026</span>
+  </div>
+</footer>
+
+<div id="tip" class="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style id="gaya-supabase-tahap1">
+#tab-audit,button[data-view="peta"],#btn-masuk,#btn-gdb,#btn-gdb-semua,.unduh-pemisah,#unduh-cakupan{display:none!important}
+</style>
+<script src="config.supabase.js"></script>
+<script src="supabase-gate.js"></script>
+<script src="app.js?v=79zona"></script>
+</body>
+</html>

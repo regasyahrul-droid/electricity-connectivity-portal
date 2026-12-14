@@ -1,0 +1,5 @@
+Taruh logo resmi PLN di folder ini dengan nama:
+  logo_pln.png  (disarankan PNG latar transparan, tinggi +/- 120 px)
+atau
+  logo_pln.svg
+Logo otomatis tampil di kiri atas web. Bila tidak ada, web memakai ikon petir sementara.

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · Electricity Connectivity</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<meta name="theme-color" content="#0A6FA8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
+    font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0F172A;
+    background:radial-gradient(circle at 20% 20%,#E0F2FE 0,#F8FAFC 55%,#EFF6FF 100%)}
+  .kartu{width:100%;max-width:400px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;
+    padding:30px 28px;box-shadow:0 16px 40px rgba(15,23,42,.08)}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .brand img{width:42px;height:42px;object-fit:contain}
+  .org{font-size:11px;font-weight:700;letter-spacing:.06em;color:#0A6FA8;text-transform:uppercase}
+  .judul{font-size:19px;font-weight:700;color:#0B3954;margin-top:2px}
+  .sub{font-size:13px;color:#475569;margin:0 0 20px;line-height:1.5}
+  label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:14px}
+  input{width:100%;margin-top:6px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:10px;
+    font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
+  input:focus{border-color:#0A6FA8;box-shadow:0 0 0 3px rgba(10,111,168,.15)}
+  button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;
+    background:linear-gradient(135deg,#0A6FA8,#0B3954);color:#fff;font:inherit;font-weight:600;
+    font-size:14.5px;cursor:pointer}
+  button:disabled{opacity:.65;cursor:wait}
+  .galat{min-height:20px;margin:10px 0 4px;font-size:13px;color:#DC2626;font-weight:500}
+  .foot{margin-top:18px;font-size:11.5px;color:#64748B;text-align:center}
+</style>
+</head>
+<body>
+<main class="kartu">
+  <div class="brand">
+    <img src="img/logo_pln.png" alt="Logo PLN" onerror="this.style.display='none'">
+    <div>
+      <div class="org">PLN UID Jawa Tengah</div>
+      <div class="judul">Electricity Connectivity</div>
+    </div>
+  </div>
+  <p class="sub">Masuk menggunakan akun UP3 (mis. <b>user_semarang</b>) atau akun Tim UID untuk melihat progres dashboard konektivitas.</p>
+  <form id="form" novalidate>
+    <label>Nama pengguna
+      <input id="user" type="text" autocomplete="username" placeholder="contoh: user_semarang" required>
+    </label>
+    <label>Kata sandi
+      <input id="sandi" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="galat" id="galat" role="alert"></div>
+    <button type="submit" id="tombol">Masuk ke Dashboard</button>
+  </form>
+  <div class="foot">Portal Progres Dashboard · GIS UID Jawa Tengah</div>
+</main>
+<script src="config.supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  const CFG = window.EC_SUPABASE || {};
+  const KEY_SESI = 'ec_sb_sesi_v1';
+  const $ = (s) => document.querySelector(s);
+
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY_SESI) || 'null');
+    if (s && s.access_token && (s.expires_at || 0) > Math.floor(Date.now() / 1000) + 30) {
+      location.replace('./');
+      return;
+    }
+  } catch (e) {}
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const galat = $('#galat');
+    const rawUser = $('#user').value.trim().toLowerCase();
+    const sandi = $('#sandi').value;
+    if (!rawUser || !sandi) { galat.textContent = 'Isi nama pengguna dan kata sandi.'; return; }
+    if (!CFG.url || CFG.url.includes('GANTI-PROJECT-ID')) {
+      galat.textContent = 'Konfigurasi config.supabase.js belum diisi admin.';
+      return;
+    }
+    const email = rawUser.includes('@') ? rawUser : `${rawUser}@${CFG.emailDomain || 'ec-jateng.pln.local'}`;
+    const btn = $('#tombol');
+    btn.disabled = true; btn.textContent = 'Memeriksa…'; galat.textContent = '';
+    try {
+      const r = await fetch(`${CFG.url.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: CFG.anonKey },
+        body: JSON.stringify({ email, password: sandi }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.access_token) {
+        throw new Error(j.error_description || j.msg || 'Nama pengguna atau kata sandi salah.');
+      }
+      localStorage.setItem(KEY_SESI, JSON.stringify({
+        access_token: j.access_token,
+        refresh_token: j.refresh_token || '',
+        expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
+        user: j.user?.user_metadata?.username || rawUser,
+        nama: j.user?.user_metadata?.nama || rawUser,
+        up3: j.user?.user_metadata?.up3 || [],
+      }));
+      location.replace('./');
+    } catch (err) {
+      galat.textContent = err.message || 'Gagal masuk.';
+      $('#sandi').select();
+    } finally {
+      btn.disabled = false; btn.textContent = 'Masuk ke Dashboard';
+    }
+  });
+  setTimeout(() => $('#user').focus(), 50);
+})();
+</script>
+</body>
+</html>
