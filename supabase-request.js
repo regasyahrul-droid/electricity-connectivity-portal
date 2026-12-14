@@ -19,6 +19,18 @@
     '5219': { nama: 'UP3 KLATEN',     pic: 'dhimas.pangestu', picNama: 'Dhimas', email: 'dhimaspdpj@gmail.com' },
   };
   const ADMIN_USERS = new Set(['rega.syahrul', 'wildan.akbar', 'dhimas.pangestu']);
+  const FC_DEF = [
+    ['jtr',       'FC JTR',       'Polyline'],
+    ['trafo',     'FC Trafo',     'Point'],
+    ['gardu',     'FC Gardu',     'Polygon'],
+    ['sr',        'FC SR',        'Polyline'],
+    ['stltm',     'FC STLTM',     'Polyline'],
+    ['app',       'FC APP',       'Point'],
+    ['jtm',       'FC JTM',       'Polyline'],
+    ['mvcable',   'FC MVCABLE',   'Polyline'],
+    ['sw_manual', 'FC Switching', 'Point'],
+  ];
+  let SKEMA_FC = null;
 
   function bacaSesi() {
     try { return JSON.parse(localStorage.getItem(KEY_SESI) || 'null'); } catch (e) { return null; }
@@ -120,6 +132,13 @@
         <div style="margin:12px 0;padding:10px 14px;border-radius:10px;background:#F1F8FC;border:1px solid #D6E8F3;font-size:13.5px">
           ${isAdmin ? `<label style="display:flex;align-items:center;gap:10px;font-weight:600">Pilih UP3: <select id="req-up3" style="padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font:inherit">${up3Opts}</select></label>` : infoUp3}
         </div>
+        <div id="req-fc-wrap" style="margin:12px 0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:#073E63">Pilih Tabel / Feature Class PostgreSQL UP3</span>
+            <span id="req-fc-sync" class="note" style="margin:0">Memuat daftar tabel PostgreSQL…</span>
+          </div>
+          <div id="req-fc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px"></div>
+        </div>
         <fieldset class="lapisan lap-kartu" style="margin:12px 0">
           <legend>Layer yang diajukan</legend>
           <label class="lap"><input id="req-jtm" type="checkbox" checked><span class="lap-ik">TM</span><span class="lap-t"><b>JTM</b><small>MV Cable &amp; Trafo</small></span></label>
@@ -152,6 +171,53 @@
     `;
     viewDash.parentNode.insertBefore(sec, viewDash.nextSibling);
 
+    // 3b. Muat daftar tabel PostgreSQL terbaru (skema_fc.json) & render dropdown FC per UP3
+    const nf0 = new Intl.NumberFormat('id-ID');
+    function kodeTerpilih() {
+      return isAdmin ? document.getElementById('req-up3').value : up3Saya;
+    }
+    function renderDropdownFc() {
+      const grid = document.getElementById('req-fc-grid');
+      const info = document.getElementById('req-fc-sync');
+      if (!grid) return;
+      const kode = kodeTerpilih();
+      if (!SKEMA_FC) {
+        grid.innerHTML = '';
+        if (info) info.textContent = 'Daftar tabel akan muncul setelah sync 10.4.2.6 berjalan.';
+        return;
+      }
+      const aktif = (SKEMA_FC.aktif && SKEMA_FC.aktif[kode]) || {};
+      const daftar = (SKEMA_FC.tabel && SKEMA_FC.tabel[kode]) || [];
+      if (info) info.textContent = `Sinkron tabel PostgreSQL (${aktif.skema || kode}): ${SKEMA_FC.diperbarui || 'terbaru'} · ${daftar.length} tabel`;
+      grid.innerHTML = FC_DEF.map(([key, label, tipe]) => {
+        const cur = aktif[key] || '';
+        const cocok = daftar.filter((t) => !tipe || !t.tipe || t.tipe === tipe);
+        const lain = daftar.filter((t) => tipe && t.tipe && t.tipe !== tipe);
+        const opt = (t) => `<option value="${esc(t.path)}" ${t.path === cur ? 'selected' : ''}>${esc(String(t.nama || t.path).toUpperCase())}${t.jumlah != null ? ` (${nf0.format(t.jumlah)})` : ''}</option>`;
+        let opts = `<option value="">— kosong / default —</option>`;
+        if (cocok.length) opts += `<optgroup label="Bertipe ${tipe}">${cocok.map(opt).join('')}</optgroup>`;
+        if (lain.length) opts += `<optgroup label="Tipe lain">${lain.map(opt).join('')}</optgroup>`;
+        if (cur && !daftar.some((t) => t.path === cur)) {
+          opts += `<option value="${esc(cur)}" selected>${esc(cur.split('.').pop().toUpperCase())} (aktif)</option>`;
+        }
+        return `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#334155">
+          <span>${esc(label)}</span>
+          <select id="req-fc-${key}" style="padding:7px 8px;border:1px solid #CBD5E1;border-radius:8px;font:inherit;font-size:12.5px;background:#fff">${opts}</select>
+        </label>`;
+      }).join('');
+    }
+    async function muatSkemaFc() {
+      try {
+        const r = await fetch(`data/skema_fc.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (r.ok) SKEMA_FC = await r.json();
+      } catch (e) {}
+      renderDropdownFc();
+    }
+    if (isAdmin) {
+      const selUp3 = document.getElementById('req-up3');
+      if (selUp3) selUp3.addEventListener('change', renderDropdownFc);
+    }
+
     // 3. Navigasi tab Dashboard <-> Ajukan/Persetujuan Audit
     const btnDash = nav.querySelector('button[data-view="dashboard"]');
     function bukaReq(aktif) {
@@ -159,7 +225,7 @@
       viewDash.hidden = aktif;
       if (btnDash) btnDash.setAttribute('aria-current', aktif ? 'false' : 'page');
       btnReq.setAttribute('aria-current', aktif ? 'page' : 'false');
-      if (aktif) muatDaftar();
+      if (aktif) { muatSkemaFc(); muatDaftar(); }
     }
     btnReq.addEventListener('click', () => bukaReq(true));
     if (btnDash) btnDash.addEventListener('click', () => bukaReq(false));
@@ -181,6 +247,12 @@
       const uid = jwtUid(s && s.access_token);
       if (!uid) { msg.textContent = 'Sesi tidak valid, silakan login ulang.'; return; }
 
+      const fcPilihan = {};
+      for (const [key] of FC_DEF) {
+        const elSel = document.getElementById(`req-fc-${key}`);
+        if (elSel && elSel.value) fcPilihan[key] = elSel.value;
+      }
+
       btn.disabled = true;
       msg.textContent = 'Mengirim pengajuan ke server…';
       try {
@@ -191,6 +263,7 @@
             up3_kode: kode,
             up3_nama: meta.nama,
             lapisan: lap,
+            fc_pilihan: fcPilihan,
             catatan: document.getElementById('req-catatan').value.trim(),
             pemohon_user: s.user || uname,
             pemohon_nama: s.nama || meta.nama,
