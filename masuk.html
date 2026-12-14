@@ -3,58 +3,154 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Masuk · Electricity Connectivity</title>
+<title>Masuk Verifikator · Electricity Connectivity</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <meta name="theme-color" content="#0A6FA8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
-    font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0F172A;
-    background:radial-gradient(circle at 20% 20%,#E0F2FE 0,#F8FAFC 55%,#EFF6FF 100%)}
-  .kartu{width:100%;max-width:400px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;
-    padding:30px 28px;box-shadow:0 16px 40px rgba(15,23,42,.08)}
-  .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
-  .brand img{width:42px;height:42px;object-fit:contain}
-  .org{font-size:11px;font-weight:700;letter-spacing:.06em;color:#0A6FA8;text-transform:uppercase}
-  .judul{font-size:19px;font-weight:700;color:#0B3954;margin-top:2px}
-  .sub{font-size:13px;color:#475569;margin:0 0 20px;line-height:1.5}
-  label{display:block;font-size:12.5px;font-weight:600;color:#334155;margin-bottom:14px}
-  input{width:100%;margin-top:6px;padding:11px 12px;border:1px solid #CBD5E1;border-radius:10px;
-    font:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}
-  input:focus{border-color:#0A6FA8;box-shadow:0 0 0 3px rgba(10,111,168,.15)}
-  button{width:100%;margin-top:6px;padding:12px;border:0;border-radius:10px;
-    background:linear-gradient(135deg,#0A6FA8,#0B3954);color:#fff;font:inherit;font-weight:600;
-    font-size:14.5px;cursor:pointer}
-  button:disabled{opacity:.65;cursor:wait}
-  .galat{min-height:20px;margin:10px 0 4px;font-size:13px;color:#DC2626;font-weight:500}
-  .foot{margin-top:18px;font-size:11.5px;color:#64748B;text-align:center}
+:root{--biru-1:#073E63;--biru-2:#0A6FA8;--biru-3:#1497D4;--biru-4:#36B6E6;--kuning:#F5C400;--ink:#152232;--muted:#5A687A;--line:#D6E2EC;--bad:#B42318;--ok:#1E7A46}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);background:#EAF4FA;-webkit-font-smoothing:antialiased}
+.layar{min-height:100%;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,.85fr)}
+
+/* ---------- panel kiri ---------- */
+.sisi{position:relative;overflow:hidden;isolation:isolate;color:#fff;padding:40px 48px;display:flex;flex-direction:column;
+  background:radial-gradient(800px 420px at 85% 10%,rgba(54,182,230,.55),transparent 70%),linear-gradient(135deg,var(--biru-1) 0%,var(--biru-2) 52%,var(--biru-3) 100%)}
+.sisi::before{content:"";position:absolute;inset:0;z-index:-2;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:32px 32px;
+  -webkit-mask-image:radial-gradient(ellipse at 30% 40%,#000,transparent 75%);mask-image:radial-gradient(ellipse at 30% 40%,#000,transparent 75%)}
+.peta{position:absolute;z-index:-1;left:14%;right:-12%;bottom:5%;height:52%;background:url(img/jaringan_jateng_biru.svg) center/contain no-repeat;opacity:.9;
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 25%);mask-image:linear-gradient(180deg,transparent,#000 25%)}
+.sisi::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--kuning),#7FE3FF,transparent);background-size:200% 100%;animation:arus 4s linear infinite}
+@keyframes arus{to{background-position:200% 0}}
+.merek{display:flex;align-items:center;gap:14px}
+.logo{height:56px;padding:5px 10px;border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);display:flex;align-items:center}
+.logo img{height:46px;display:block}
+.merek-t{padding-left:14px;border-left:1px solid rgba(255,255,255,.3)}
+.merek-t small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--kuning)}
+.merek-t b{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.sambut{margin-top:8vh;max-width:500px;text-shadow:0 2px 14px rgba(5,40,70,.35)}
+.kaki-kiri{margin-top:auto}
+.sambut .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+.sambut .eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:#3DDC84;box-shadow:0 0 10px #3DDC84}
+.sambut h1{margin:16px 0 10px;font-size:40px;line-height:1.12;letter-spacing:-.025em;font-weight:800}
+.sambut h1 span{background:linear-gradient(90deg,#FFE680,var(--kuning));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sambut p{margin:0;color:#D6ECF8;font-size:15px;line-height:1.6}
+.fitur{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.fitur span{font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:10px;background:rgba(6,40,70,.28);border:1px solid rgba(255,255,255,.2)}
+.kaki-kiri{font-size:11.5px;color:rgba(255,255,255,.6)}
+
+/* ---------- panel kanan ---------- */
+.kanan{display:flex;align-items:center;justify-content:center;padding:40px 28px;position:relative;
+  background:radial-gradient(600px 400px at 100% 0%,rgba(54,182,230,.14),transparent 70%),#F5FAFD}
+.kartu{width:100%;max-width:400px}
+.kembali{position:absolute;top:24px;right:28px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--biru-2);text-decoration:none;padding:8px 12px;border-radius:10px}
+.kembali:hover{background:#E6F3FB}
+.gembok{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--biru-2),#22A6DE);box-shadow:0 10px 24px rgba(20,151,212,.38);margin-bottom:20px}
+.gembok svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h2{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;color:#0B4A6F}
+.sub{margin:8px 0 26px;color:var(--muted);font-size:14px;line-height:1.55}
+form{display:flex;flex-direction:column;gap:16px}
+label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;color:#3E5A70}
+.isian{position:relative}
+.isian svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:#7D93A6;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+input{width:100%;min-height:50px;padding:0 46px 0 44px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;color:var(--ink);background:#fff;transition:border-color .15s,box-shadow .15s}
+input:focus{outline:none;border-color:var(--biru-3);box-shadow:0 0 0 4px rgba(20,151,212,.15)}
+input:focus + svg,.isian:focus-within svg{stroke:var(--biru-3)}
+.lihat{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:9px;background:transparent;cursor:pointer;display:grid;place-items:center;color:#7D93A6}
+.lihat:hover{background:#EEF5FA;color:var(--biru-2)}
+.lihat svg{position:static;transform:none;stroke:currentColor}
+.galat{margin:0;min-height:20px;font-size:13px;font-weight:600;color:var(--bad)}
+.galat:empty{min-height:0}
+.galat:not(:empty){padding:10px 12px;border-radius:10px;background:#FDECEA;border:1px solid #F3B7AF}
+button.masuk{position:relative;overflow:hidden;min-height:52px;border:0;border-radius:12px;cursor:pointer;font:inherit;font-size:15.5px;font-weight:700;color:#fff;
+  background:linear-gradient(100deg,var(--biru-2),var(--biru-3) 60%,#22B3E6);box-shadow:0 10px 24px rgba(20,151,212,.38),inset 0 1px 0 rgba(255,255,255,.25);transition:box-shadow .15s,transform .1s}
+button.masuk:hover{box-shadow:0 12px 30px rgba(20,151,212,.5),inset 0 1px 0 rgba(255,255,255,.25)}
+button.masuk:active{transform:translateY(1px)}
+button.masuk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%)}
+button.masuk:hover::after,button.masuk[aria-busy=true]::after{animation:kilau 1.4s ease-in-out infinite}
+@keyframes kilau{to{transform:translateX(100%)}}
+button.masuk:disabled{opacity:.75;cursor:wait}
+button.masuk:focus-visible{outline:3px solid #8FD3F2;outline-offset:2px}
+.info{margin-top:22px;padding:14px 16px;border-radius:12px;background:#EEF6FB;border:1px solid #D6E8F3;font-size:12.5px;color:#4A6378;line-height:1.55}
+.info b{color:#0B4A6F}
+.sukses{display:none;text-align:center}
+.sukses .centang{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#1E7A46,#3DDC84);box-shadow:0 10px 24px rgba(61,220,132,.4);color:#fff}
+.sukses .centang svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.berhasil .form-isi{display:none}.berhasil .sukses{display:block}
+
+@media (max-width:900px){
+  .layar{grid-template-columns:1fr}
+  .sisi{padding:24px 20px 30px;min-height:auto}
+  .sambut{margin:28px 0 0}
+  .peta{left:0;right:0}
+  .sambut h1{font-size:28px}
+  .peta{opacity:.35;height:100%;bottom:0}
+  .fitur,.kaki-kiri{display:none}
+  .kanan{padding:24px 16px 48px;flex-direction:column;align-items:stretch}
+  .kembali{position:static;margin-bottom:12px}
+  .kartu{display:flex;flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){.sisi::after,button.masuk::after{animation:none!important}}
 </style>
 </head>
 <body>
-<main class="kartu">
-  <div class="brand">
-    <img src="img/logo_pln.png" alt="Logo PLN" onerror="this.style.display='none'">
-    <div>
-      <div class="org">PLN UID Jawa Tengah</div>
-      <div class="judul">Electricity Connectivity</div>
+<div class="layar">
+  <section class="sisi" aria-label="Electricity Connectivity">
+    <div class="peta" aria-hidden="true"></div>
+    <div class="merek">
+      <span class="logo"><img src="img/logo_pln.png" alt="Logo PLN"></span>
+      <span class="merek-t"><small>PLN UID Jawa Tengah</small><b>Electricity Connectivity</b></span>
     </div>
-  </div>
-  <p class="sub">Masuk menggunakan akun UP3 (mis. <b>user_semarang</b>) atau akun Tim UID untuk melihat progres dashboard konektivitas.</p>
-  <form id="form" novalidate>
-    <label>Nama pengguna
-      <input id="user" type="text" autocomplete="username" placeholder="contoh: user_semarang" required>
-    </label>
-    <label>Kata sandi
-      <input id="sandi" type="password" autocomplete="current-password" required>
-    </label>
-    <div class="galat" id="galat" role="alert"></div>
-    <button type="submit" id="tombol">Masuk ke Dashboard</button>
-  </form>
-  <div class="foot">Portal Progres Dashboard · GIS UID Jawa Tengah</div>
-</main>
+    <div class="sambut">
+      <span class="eyebrow">Akses tim verifikator</span>
+      <h1>Pusat kendali <span>audit jaringan</span> distribusi</h1>
+      <p>Jalankan audit JTM, JTR, SR &amp; APP langsung dari server PostgreSQL per UP3. Hasilnya otomatis masuk ke dashboard dan peta temuan.</p>
+      <div class="fitur"><span>JTM · SINCAL QAQC</span><span>JTR · Topologi</span><span>SR &amp; APP</span></div>
+    </div>
+    <div class="kaki-kiri">Pengembang: Wildan Akbar Alfiansyah · Rega Syahrul · Dhimas Pangestu · GIS Analyst</div>
+  </section>
+
+  <main class="kanan">
+    
+    <div class="kartu" id="kartu">
+      <div class="form-isi">
+        <div class="gembok" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <h2>Masuk verifikator</h2>
+        <p class="sub">Gunakan akun tim verifikator untuk membuka menu <b>Jalankan audit</b>. Dashboard &amp; peta tetap bisa dilihat tanpa login.</p>
+        <form id="form" novalidate>
+          <label for="user">Nama pengguna
+            <span class="isian">
+              <input id="user" name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            </span>
+          </label>
+          <label for="sandi">Sandi
+            <span class="isian">
+              <input id="sandi" name="sandi" type="password" autocomplete="current-password" required>
+              <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+              <button type="button" class="lihat" id="lihat" aria-label="Tampilkan sandi" aria-pressed="false">
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </span>
+          </label>
+          <p class="galat" id="galat" role="alert"></p>
+          <button type="submit" class="masuk" id="tombol">Masuk</button>
+        </form>
+        <div class="info">Belum punya akun? Minta admin menambahkan lewat <b>atur_verifikator.bat</b> di komputer server.</div>
+      </div>
+      <div class="sukses" aria-live="polite">
+        <div class="centang"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10"/></svg></div>
+        <h2 id="sapa">Berhasil masuk</h2>
+        <p class="sub">Membuka Dashboard Electricity Connectivity…</p>
+      </div>
+    </div>
+  </main>
+</div>
 <script src="config.supabase.js"></script>
 <script>
 (function () {
@@ -62,28 +158,38 @@
   const CFG = window.EC_SUPABASE || {};
   const KEY_SESI = 'ec_sb_sesi_v1';
   const $ = (s) => document.querySelector(s);
+  const tujuan = './';
+  const lanjut = (nama) => {
+    $('#kartu').classList.add('berhasil');
+    $('#sapa').textContent = nama ? `Halo, ${nama}` : 'Berhasil masuk';
+    setTimeout(() => { location.replace(tujuan); }, 700);
+  };
 
   try {
     const s = JSON.parse(localStorage.getItem(KEY_SESI) || 'null');
     if (s && s.access_token && (s.expires_at || 0) > Math.floor(Date.now() / 1000) + 30) {
-      location.replace('./');
+      location.replace(tujuan);
       return;
     }
   } catch (e) {}
 
+  $('#lihat').addEventListener('click', (e) => {
+    const s = $('#sandi');
+    const tampil = s.type === 'password';
+    s.type = tampil ? 'text' : 'password';
+    e.currentTarget.setAttribute('aria-pressed', String(tampil));
+    e.currentTarget.setAttribute('aria-label', tampil ? 'Sembunyikan sandi' : 'Tampilkan sandi');
+    s.focus();
+  });
+
   $('#form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    const rawUser = $('#user').value.trim().toLowerCase(), sandi = $('#sandi').value;
     const galat = $('#galat');
-    const rawUser = $('#user').value.trim().toLowerCase();
-    const sandi = $('#sandi').value;
-    if (!rawUser || !sandi) { galat.textContent = 'Isi nama pengguna dan kata sandi.'; return; }
-    if (!CFG.url || CFG.url.includes('GANTI-PROJECT-ID')) {
-      galat.textContent = 'Konfigurasi config.supabase.js belum diisi admin.';
-      return;
-    }
+    if (!rawUser || !sandi) { galat.textContent = 'Isi nama pengguna dan sandi.'; (rawUser ? $('#sandi') : $('#user')).focus(); return; }
     const email = rawUser.includes('@') ? rawUser : `${rawUser}@${CFG.emailDomain || 'ec-jateng.pln.local'}`;
-    const btn = $('#tombol');
-    btn.disabled = true; btn.textContent = 'Memeriksa…'; galat.textContent = '';
+    const b = $('#tombol');
+    b.disabled = true; b.setAttribute('aria-busy', 'true'); b.textContent = 'Memeriksa…'; galat.textContent = '';
     try {
       const r = await fetch(`${CFG.url.replace(/\/+$/, '')}/auth/v1/token?grant_type=password`, {
         method: 'POST',
@@ -91,23 +197,22 @@
         body: JSON.stringify({ email, password: sandi }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.access_token) {
-        throw new Error(j.error_description || j.msg || 'Nama pengguna atau kata sandi salah.');
-      }
+      if (!r.ok || !j.access_token) throw new Error('Nama pengguna atau sandi salah.');
+      const nama = j.user?.user_metadata?.nama || rawUser;
       localStorage.setItem(KEY_SESI, JSON.stringify({
         access_token: j.access_token,
         refresh_token: j.refresh_token || '',
         expires_at: Math.floor(Date.now() / 1000) + (j.expires_in || 3600),
         user: j.user?.user_metadata?.username || rawUser,
-        nama: j.user?.user_metadata?.nama || rawUser,
+        nama,
         up3: j.user?.user_metadata?.up3 || [],
       }));
-      location.replace('./');
+      lanjut(nama);
     } catch (err) {
       galat.textContent = err.message || 'Gagal masuk.';
       $('#sandi').select();
     } finally {
-      btn.disabled = false; btn.textContent = 'Masuk ke Dashboard';
+      b.disabled = false; b.removeAttribute('aria-busy'); b.textContent = 'Masuk';
     }
   });
   setTimeout(() => $('#user').focus(), 50);
