@@ -99,11 +99,11 @@
     const viewDash = document.getElementById('view-dashboard');
     if (!nav || !viewDash) return;
 
-    // 1. Tambah tombol menu di sidebar
+    // 1. Tambah tombol menu di sidebar (dengan ikon SVG seragam)
     const btnReq = document.createElement('button');
     btnReq.type = 'button';
     btnReq.id = 'tab-req-audit';
-    btnReq.innerHTML = `${isAdmin ? 'Persetujuan Audit' : 'Ajukan Audit'} <span id="req-badge" class="badge" hidden>0</span>`;
+    btnReq.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex:none"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>${isAdmin ? 'Persetujuan Audit' : 'Ajukan Audit'} <span id="req-badge" class="badge" hidden>0</span>`;
     nav.appendChild(btnReq);
 
     // 2. Buat tampilan section #view-request
@@ -133,11 +133,23 @@
           ${isAdmin ? `<label style="display:flex;align-items:center;gap:10px;font-weight:600">Pilih UP3: <select id="req-up3" style="padding:7px 10px;border:1px solid #CBD5E1;border-radius:8px;font:inherit">${up3Opts}</select></label>` : infoUp3}
         </div>
         <div id="req-fc-wrap" style="margin:12px 0">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:6px">
-            <span style="font-size:13px;font-weight:700;color:#073E63">Pilih Tabel / Feature Class PostgreSQL UP3</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+            <span style="font-size:13px;font-weight:700;color:#073E63">Sumber data &amp; Tabel PostgreSQL (khusus awalan <code>8_</code>)</span>
             <span id="req-fc-sync" class="note" style="margin:0">Memuat daftar tabel PostgreSQL…</span>
           </div>
-          <div id="req-fc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px"></div>
+          <div class="tablebox wide">
+            <table class="tbl tbl-src" id="tbl-req-fc">
+              <thead><tr>
+                <th>UP3</th><th>Kode</th><th>Sumber (Database)</th>
+                <th>FC JTR</th><th>FC Trafo</th><th>FC Gardu</th><th>FC SR</th>
+                <th>FC STLTM <span class="note" style="font-weight:400">(opsional)</span></th>
+                <th>FC APP</th><th>FC JTM</th>
+                <th>FC MVCABLE <span class="note" style="font-weight:400">(opsional)</span></th>
+                <th>FC Switching <span class="note" style="font-weight:400">(opsional)</span></th>
+              </tr></thead>
+              <tbody id="req-fc-tbody"></tbody>
+            </table>
+          </div>
         </div>
         <fieldset class="lapisan lap-kartu" style="margin:12px 0">
           <legend>Layer yang diajukan</legend>
@@ -177,34 +189,42 @@
       return isAdmin ? document.getElementById('req-up3').value : up3Saya;
     }
     function renderDropdownFc() {
-      const grid = document.getElementById('req-fc-grid');
+      const tb = document.getElementById('req-fc-tbody');
       const info = document.getElementById('req-fc-sync');
-      if (!grid) return;
+      if (!tb) return;
       const kode = kodeTerpilih();
+      const meta = PIC_MAP[kode] || { nama: `UP3 ${kode}` };
       if (!SKEMA_FC) {
-        grid.innerHTML = '';
-        if (info) info.textContent = 'Daftar tabel akan muncul setelah sync 10.4.2.6 berjalan.';
+        tb.innerHTML = '<tr><td colspan="12" class="kosong">Daftar tabel akan muncul setelah sync 10.4.2.6 berjalan.</td></tr>';
+        if (info) info.textContent = 'Menunggu sync skema_fc.json…';
         return;
       }
       const aktif = (SKEMA_FC.aktif && SKEMA_FC.aktif[kode]) || {};
-      const daftar = (SKEMA_FC.tabel && SKEMA_FC.tabel[kode]) || [];
-      if (info) info.textContent = `Sinkron tabel PostgreSQL (${aktif.skema || kode}): ${SKEMA_FC.diperbarui || 'terbaru'} · ${daftar.length} tabel`;
-      grid.innerHTML = FC_DEF.map(([key, label, tipe]) => {
+      const semuaTbl = (SKEMA_FC.tabel && SKEMA_FC.tabel[kode]) || [];
+      // Wajib berawalan 8_ saja
+      const daftar = semuaTbl.filter((t) => /^8_/i.test(String(t.nama || '').trim()));
+      if (info) info.textContent = `Sinkron PostgreSQL (${aktif.skema || kode}): ${SKEMA_FC.diperbarui || 'terbaru'} · ${daftar.length} tabel (8_*)`;
+
+      const selCells = FC_DEF.map(([key, label, tipe]) => {
         const cur = aktif[key] || '';
         const cocok = daftar.filter((t) => !tipe || !t.tipe || t.tipe === tipe);
         const lain = daftar.filter((t) => tipe && t.tipe && t.tipe !== tipe);
         const opt = (t) => `<option value="${esc(t.path)}" ${t.path === cur ? 'selected' : ''}>${esc(String(t.nama || t.path).toUpperCase())}${t.jumlah != null ? ` (${nf0.format(t.jumlah)})` : ''}</option>`;
-        let opts = `<option value="">— kosong / default —</option>`;
+        let opts = `<option value="">— pilih —</option>`;
         if (cocok.length) opts += `<optgroup label="Bertipe ${tipe}">${cocok.map(opt).join('')}</optgroup>`;
         if (lain.length) opts += `<optgroup label="Tipe lain">${lain.map(opt).join('')}</optgroup>`;
-        if (cur && !daftar.some((t) => t.path === cur)) {
-          opts += `<option value="${esc(cur)}" selected>${esc(cur.split('.').pop().toUpperCase())} (aktif)</option>`;
+        if (cur && /^8_/i.test(cur.split('.').pop()) && !daftar.some((t) => t.path === cur)) {
+          opts += `<option value="${esc(cur)}" selected>${esc(cur.split('.').pop().toUpperCase())}</option>`;
         }
-        return `<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#334155">
-          <span>${esc(label)}</span>
-          <select id="req-fc-${key}" style="padding:7px 8px;border:1px solid #CBD5E1;border-radius:8px;font:inherit;font-size:12.5px;background:#fff">${opts}</select>
-        </label>`;
+        return `<td><select id="req-fc-${key}" class="fc" aria-label="${esc(label)}">${opts}</select></td>`;
       }).join('');
+
+      tb.innerHTML = `<tr>
+        <td><span class="up3-tetap">${esc(meta.nama)}</span></td>
+        <td><span class="nama-up3 mono">${esc(kode)}</span></td>
+        <td><span class="pg-path"><b>PostgreSQL</b> · ${esc(aktif.skema || kode)}</span></td>
+        ${selCells}
+      </tr>`;
     }
     async function muatSkemaFc() {
       try {
