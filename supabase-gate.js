@@ -123,12 +123,18 @@
     const keluar = document.getElementById('btn-keluar');
     if (akun) akun.hidden = false;
     if (info) info.hidden = false;
-    const label = s.nama || s.user || '';
-    if (nama && label) {
-      const isiNama = () => { if (nama.textContent !== label) nama.textContent = label; };
+    if (nama) {
+      const isiNama = () => {
+        const cur = bacaSesi();
+        const lbl = (cur && (cur.nama || cur.user)) || '';
+        if (lbl && nama.textContent !== lbl) nama.textContent = lbl;
+      };
       isiNama();
       new MutationObserver(isiNama).observe(nama, { childList: true, characterData: true, subtree: true });
       window.addEventListener('load', isiNama);
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === KEY_SESI) location.reload();
+      });
     }
     if (keluar) {
       keluar.addEventListener('click', async (ev) => {
