@@ -582,7 +582,7 @@
           class: 'kl-tag',
           style: { background: '#DCFCE7', color: '#166534', borderColor: '#BBF7D0' },
           title: `Mencapai 100% di semua layer pada ${fTgl(tglF)}${jamF ? ` pukul ${jamF}` : ''}`,
-        }, `Finis 100% · ${fTgl(tglF).replace(/ \d{4}$/, '')}`));
+        }, `Selesai 100% · ${fTgl(tglF).replace(/ \d{4}$/, '')}${jamF ? ` ${jamF}` : ''}`));
       }
       if (r.zona) isi.push(el('span', { class: 'kl-tag' }, 'Zona Akselerasi'));
       if (r.nLayer < 3) isi.push(el('span', { class: 'kl-tag warn', title: `Belum diaudit: ${r.kurang.join(', ')}` }, `${r.nLayer}/3 layer`));
