@@ -468,14 +468,69 @@
 
   // ======================= klasemen overall UP3 (Zona Akselerasi: 3 terbawah) =======================
   const KL_ZONA = 3;
+  const FINIS_BATAS = 99.995; // tampil 100,00% di ketiga layer (JTM, JTR, SR-APP)
+
+  function waktuFinis100(kode, batasTgl) {
+    const buatMap = new Map();
+    for (const r of (S.runs || [])) {
+      if (String(r.up3) !== String(kode)) continue;
+      const ly = r.layer || LAYER;
+      const k = `${r.tanggal_run}|${ly}`;
+      const rawJam = String(r.dibuat || '');
+      const ts = rawJam.includes('T') ? rawJam : `${r.tanggal_run}T${rawJam || '23:59:59'}`;
+      if (!buatMap.has(k) || ts < buatMap.get(k)) buatMap.set(k, ts);
+    }
+    const perEv = new Map();
+    for (const p of (S.penAll || [])) {
+      if (String(p.up3) !== String(kode)) continue;
+      if (batasTgl && p.tanggal_run > batasTgl) continue;
+      const k = `${p.tanggal_run}|${p.layer}`;
+      let e = perEv.get(k);
+      if (!e) {
+        e = { t: p.tanggal_run, layer: p.layer, ts: buatMap.get(k) || `${p.tanggal_run}T23:59:59`, n: 0, bad: 0 };
+        perEv.set(k, e);
+      }
+      e.n += p.jml_aset;
+      e.bad += p.aset_bermasalah;
+    }
+    const urutan = [...perEv.values()].sort((a, b) => a.ts.localeCompare(b.ts));
+    const st = { JTM: null, JTR: null, SR: null, APP: null };
+    let finis = null;
+    for (const ev of urutan) {
+      if (!(ev.layer in st)) continue;
+      st[ev.layer] = { n: ev.n, bad: ev.bad };
+      const jtm = persen(st.JTM), jtr = persen(st.JTR), srapp = persen(gabung(st.SR, st.APP));
+      const penuh = jtm != null && jtr != null && srapp != null
+        && jtm >= FINIS_BATAS && jtr >= FINIS_BATAS && srapp >= FINIS_BATAS;
+      if (penuh && !finis) finis = ev.ts;
+      else if (!penuh) finis = null;
+    }
+    return finis;
+  }
+
   function dataKlasemen(w) {
-    const urut = (baris) => baris.filter((r) => r.overall != null).sort((a, b) => b.overall - a.overall || a.kode.localeCompare(b.kode, 'id', { numeric: true }));
+    const urut = (baris, wU) => {
+      const bTgl = wU ? akhirMinggu(wU) : null;
+      return baris.filter((r) => r.overall != null).map((r) => {
+        const penuh = r.jtm != null && r.jtr != null && r.srapp != null
+          && r.jtm >= FINIS_BATAS && r.jtr >= FINIS_BATAS && r.srapp >= FINIS_BATAS;
+        return { ...r, finis100: penuh ? waktuFinis100(r.kode, bTgl) : null };
+      }).sort((a, b) => {
+        if (a.finis100 && b.finis100) {
+          return a.finis100.localeCompare(b.finis100) || b.overall - a.overall || a.kode.localeCompare(b.kode, 'id', { numeric: true });
+        }
+        if (a.finis100) return -1;
+        if (b.finis100) return 1;
+        return b.overall - a.overall || a.kode.localeCompare(b.kode, 'id', { numeric: true });
+      });
+    };
     const kini = dataRingkasan('kumulatif', w);
-    const peringkat = urut(kini.baris);
+    const peringkat = urut(kini.baris, w);
     let posLalu = null;
     if (w) {
       try {
-        const lalu = urut(dataRingkasan('kumulatif', mingguSebelum(w)).baris);
+        const wPrev = mingguSebelum(w);
+        const lalu = urut(dataRingkasan('kumulatif', wPrev).baris, wPrev);
         if (lalu.length) posLalu = new Map(lalu.map((r, i) => [r.kode, i + 1]));
       } catch (e) { posLalu = null; }
     }
@@ -520,6 +575,15 @@
       el('span', { class: `pil-ov ${pita(v)}` }, `${nf2.format(v)}%`)));
     const status = (r) => {
       const isi = [];
+      if (r.finis100) {
+        const tglF = String(r.finis100).slice(0, 10);
+        const jamF = String(r.finis100).slice(11, 16);
+        isi.push(el('span', {
+          class: 'kl-tag',
+          style: { background: '#DCFCE7', color: '#166534', borderColor: '#BBF7D0' },
+          title: `Mencapai 100% di semua layer pada ${fTgl(tglF)}${jamF ? ` pukul ${jamF}` : ''}`,
+        }, `Finis 100% · ${fTgl(tglF).replace(/ \d{4}$/, '')}`));
+      }
       if (r.zona) isi.push(el('span', { class: 'kl-tag' }, 'Zona Akselerasi'));
       if (r.nLayer < 3) isi.push(el('span', { class: 'kl-tag warn', title: `Belum diaudit: ${r.kurang.join(', ')}` }, `${r.nLayer}/3 layer`));
       return el('td', {}, ...isi);
